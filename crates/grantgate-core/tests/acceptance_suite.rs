@@ -1,4 +1,4 @@
-//! Mandatory 10 acceptance tests + 4 hardening tests for `agentgate`.
+//! Mandatory 10 acceptance tests + 4 hardening tests for `grantgate`.
 //! All tests run actively (no `#[ignore]`) against a local mock GitHub upstream.
 
 mod common;
@@ -10,9 +10,9 @@ use reqwest::header;
 use serde_json::json;
 use tokio::sync::Barrier;
 
-use agentgate_core::approval::{ApprovalError, ApprovalStatus, ConsumeApprovalParams};
-use agentgate_core::audit::AuditEvent;
-use agentgate_core::session::AgentType;
+use grantgate_core::approval::{ApprovalError, ApprovalStatus, ConsumeApprovalParams};
+use grantgate_core::audit::AuditEvent;
+use grantgate_core::session::AgentType;
 use common::{
     build_receive_pack_body, ephemeral_rsa_keypair, gzip_bytes, pkt_line, TestHarness,
     ALLOWED_REPO, DISALLOWED_REPO, FEATURE_HEAD_SHA_1, FEATURE_HEAD_SHA_2, MAIN_HEAD_SHA,
@@ -1026,13 +1026,13 @@ async fn test_15_control_plane_not_exposed_on_agent_http_server() {
 #[tokio::test]
 async fn test_16_ephemeral_manifest_callback_state_and_oneshot_shutdown() {
     let h = TestHarness::new().await;
-    let ctrl = agentgate_core::desktop::DesktopController::new(h.state.clone());
+    let ctrl = grantgate_core::desktop::DesktopController::new(h.state.clone());
     let (priv_pem, _) = ephemeral_rsa_keypair();
     let pem_snippet = priv_pem.lines().nth(1).unwrap();
 
     // Start ephemeral manifest callback server on 127.0.0.1:0
     let flow = ctrl
-        .start_github_app_manifest(Some("agentgate-test".into()), None)
+        .start_github_app_manifest(Some("grantgate-test".into()), None)
         .await
         .expect("start manifest flow");
     assert!(flow.callback_url.starts_with("http://127.0.0.1:"));

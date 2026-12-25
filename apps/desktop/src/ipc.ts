@@ -42,11 +42,11 @@ export const ipc = {
       installationId,
     }),
   onApprovalUpdated: (handler: () => void): Promise<UnlistenFn> =>
-    listen("agentgate://approval-updated", () => handler()),
+    listen("grantgate://approval-updated", () => handler()),
   onSetupUpdated: (
     handler: (ev: SetupUpdatedEvent) => void
   ): Promise<UnlistenFn> =>
-    listen<SetupUpdatedEvent>("agentgate://setup-updated", (event) =>
+    listen<SetupUpdatedEvent>("grantgate://setup-updated", (event) =>
       handler(event.payload)
     ),
 };

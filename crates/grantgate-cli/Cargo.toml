@@ -1,11 +1,11 @@
 [package]
-name = "agentgate-cli"
+name = "grantgate-cli"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
 
 [dependencies]
-agentgate-core = { path = "../agentgate-core" }
+grantgate-core = { path = "../grantgate-core" }
 axum.workspace = true
 reqwest.workspace = true
 serde_json.workspace = true

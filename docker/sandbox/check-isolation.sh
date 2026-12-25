@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-GATEWAY_URL="${AGENTGATE_GATEWAY_URL:-http://host.docker.internal:18420}"
+GATEWAY_URL="${GRANTGATE_GATEWAY_URL:-http://host.docker.internal:18420}"
 GATEWAY_URL="${GATEWAY_URL%/}"
-SESSION_TOKEN="${AGENTGATE_SESSION_TOKEN:-}"
+SESSION_TOKEN="${GRANTGATE_SESSION_TOKEN:-}"
 
 FAILED=0
 
 pass() { printf '  [GEÇTİ] %s\n' "$1"; }
 fail() { printf '  [KALDI] %s\n' "$1"; FAILED=1; }
 
-echo "=== AgentGate Sandbox İzolasyon Kontrolü ==="
+echo "=== GrantGate Sandbox İzolasyon Kontrolü ==="
 
 # 1. Non-root kullanıcı kontrolü
 if [[ "$(id -u)" -ne 0 ]]; then
@@ -49,27 +49,27 @@ else
   fail "gh CLI aktif bir oturuma sahip!"
 fi
 
-# 6. AGENTGATE_SESSION_TOKEN kontrolü
+# 6. GRANTGATE_SESSION_TOKEN kontrolü
 if [[ -n "$SESSION_TOKEN" ]]; then
   case "$SESSION_TOKEN" in
     ghp_*|gho_*|ghs_*|ghu_*|github_pat_*)
-      fail "AGENTGATE_SESSION_TOKEN gerçek bir GitHub token öneki taşıyor!"
+      fail "GRANTGATE_SESSION_TOKEN gerçek bir GitHub token öneki taşıyor!"
       ;;
     *)
-      pass "AGENTGATE_SESSION_TOKEN tanımlı (GitHub PAT/IAT öneki yok)"
+      pass "GRANTGATE_SESSION_TOKEN tanımlı (GitHub PAT/IAT öneki yok)"
       ;;
   esac
 else
-  fail "AGENTGATE_SESSION_TOKEN tanımlı değil"
+  fail "GRANTGATE_SESSION_TOKEN tanımlı değil"
 fi
 
 # 7. Geçit /health erişilebilirlik kontrolü
 HEALTH_JSON="$(curl -fsS --max-time 5 "${GATEWAY_URL}/health" 2>/dev/null || true)"
 if [[ -n "$HEALTH_JSON" ]] && [[ "$(printf '%s' "$HEALTH_JSON" | jq -r '.status // empty')" == "ok" ]]; then
   ALLOWED="$(printf '%s' "$HEALTH_JSON" | jq -r '.allowed_repo // "unknown"')"
-  pass "AgentGate geçidi erişilebilir (${GATEWAY_URL}, repo: ${ALLOWED})"
+  pass "GrantGate geçidi erişilebilir (${GATEWAY_URL}, repo: ${ALLOWED})"
 else
-  fail "AgentGate geçidine erişilemedi (${GATEWAY_URL}/health)"
+  fail "GrantGate geçidine erişilemedi (${GATEWAY_URL}/health)"
 fi
 
 # 8. MCP 4-araç listesi ve kontrol düzlemi kapalı kontrolü (/approve -> 404)
@@ -95,7 +95,7 @@ fi
 
 echo "=========================================="
 if [[ "$FAILED" -eq 0 ]]; then
-  echo "Sonuç: Sandbox izolasyonu ve AgentGate bağlantısı DOĞRULANDI."
+  echo "Sonuç: Sandbox izolasyonu ve GrantGate bağlantısı DOĞRULANDI."
   exit 0
 else
   echo "Sonuç: Bazı izolasyon/bağlantı kontrolleri BAŞARISIZ oldu."

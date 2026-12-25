@@ -20,7 +20,7 @@ const SECRET_MARKERS: &[&str] = &[
     "ghs_",
     "ghp_",
     "ghu_",
-    "ag_",
+    "gg_",
     "BEGIN PRIVATE KEY",
     "BEGIN RSA PRIVATE KEY",
 ];
@@ -185,7 +185,7 @@ fn compute_entry_hash(
     verification_json: Option<&str>,
 ) -> Result<String, AuditError> {
     let canonical = serde_json::to_vec(&serde_json::json!([
-        "agentgate-audit-v1",
+        "grantgate-audit-v1",
         prev_hash,
         event_id,
         timestamp,

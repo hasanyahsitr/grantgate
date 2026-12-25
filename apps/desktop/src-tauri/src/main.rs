@@ -2,5 +2,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    agentgate_desktop_lib::run();
+    grantgate_desktop_lib::run();
 }

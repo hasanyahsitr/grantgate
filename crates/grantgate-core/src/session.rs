@@ -140,7 +140,7 @@ impl SessionManager {
         let session_id = Uuid::new_v4().to_string();
         let mut raw_bytes = [0u8; 32];
         OsRng.fill_bytes(&mut raw_bytes);
-        let raw_token = format!("ag_{}", hex::encode(raw_bytes));
+        let raw_token = format!("gg_{}", hex::encode(raw_bytes));
         let token_hash = hash_session_token(&raw_token);
         let created_at = now_utc_ts();
 

@@ -1,14 +1,14 @@
-//! Thin Tauri 2 IPC bridge for `agentgate-desktop`.
+//! Thin Tauri 2 IPC bridge for `grantgate-desktop`.
 //!
 //! All policy, session, approval, audit, and GitHub App Manifest logic lives inside
-//! `agentgate-core::desktop::DesktopController`. None of these control-plane commands
+//! `grantgate-core::desktop::DesktopController`. None of these control-plane commands
 //! are exposed on the agent-accessible HTTP gateway.
 
 use std::process::Command;
 
-use agentgate_core::approval::ApprovalStatus;
-use agentgate_core::audit::ChainVerificationResult;
-use agentgate_core::desktop::{
+use grantgate_core::approval::ApprovalStatus;
+use grantgate_core::audit::ChainVerificationResult;
+use grantgate_core::desktop::{
     ApprovalCardDto, AuditEventDto, CreatedSessionDto, DesktopController, GatewayInfoDto,
     GitHubSetupStatusDto, ManifestFlowStartDto, SessionSummaryDto,
 };
@@ -146,7 +146,7 @@ fn spawn_event_relays(handle: AppHandle, controller: DesktopController) {
     let mut approval_rx = controller.subscribe_approvals();
     tauri::async_runtime::spawn(async move {
         while let Ok(note) = approval_rx.recv().await {
-            let _ = approval_handle.emit("agentgate://approval-updated", &note);
+            let _ = approval_handle.emit("grantgate://approval-updated", &note);
             if note.status == ApprovalStatus::Pending {
                 if let Some(window) = approval_handle.get_webview_window("main") {
                     let _ = window.unminimize();
@@ -160,7 +160,7 @@ fn spawn_event_relays(handle: AppHandle, controller: DesktopController) {
     let mut setup_rx = controller.subscribe_setup();
     tauri::async_runtime::spawn(async move {
         while let Ok(ev) = setup_rx.recv().await {
-            let _ = setup_handle.emit("agentgate://setup-updated", &ev);
+            let _ = setup_handle.emit("grantgate://setup-updated", &ev);
         }
     });
 }
@@ -178,8 +178,8 @@ pub fn run() {
 
             let gw_state = controller.gateway().clone();
             tauri::async_runtime::spawn(async move {
-                if let Err(err) = agentgate_core::server::start_server(gw_state).await {
-                    eprintln!("agentgate gateway failed to start: {err}");
+                if let Err(err) = grantgate_core::server::start_server(gw_state).await {
+                    eprintln!("grantgate gateway failed to start: {err}");
                 }
             });
 
@@ -205,5 +205,5 @@ pub fn run() {
             set_github_installation_id
         ])
         .run(tauri::generate_context!())
-        .expect("error while running AgentGate desktop application");
+        .expect("error while running GrantGate desktop application");
 }

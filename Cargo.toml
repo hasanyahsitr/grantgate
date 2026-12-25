@@ -1,13 +1,13 @@
 [workspace]
 resolver = "2"
 members = [
-    "crates/agentgate-core",
-    "crates/agentgate-cli",
+    "crates/grantgate-core",
+    "crates/grantgate-cli",
     "apps/desktop/src-tauri",
 ]
 default-members = [
-    "crates/agentgate-core",
-    "crates/agentgate-cli",
+    "crates/grantgate-core",
+    "crates/grantgate-cli",
 ]
 
 [workspace.package]

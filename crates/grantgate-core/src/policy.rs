@@ -212,7 +212,7 @@ impl PolicyEngine {
         {
             return PolicyDecision::Deny {
                 reason: "tool_or_admin_action_forbidden",
-                detail: format!("tool '{tool_name}' is not permitted by AgentGate"),
+                detail: format!("tool '{tool_name}' is not permitted by GrantGate"),
             };
         }
         if let Some(r) = repo {

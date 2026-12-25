@@ -174,7 +174,7 @@ fn ensure_no_newline(field: &str) -> Result<(), ApprovalError> {
     Ok(())
 }
 
-/// Computes canonical HMAC-SHA256 (`agentgate-approval-v1`) binding all 8 ticket fields.
+/// Computes canonical HMAC-SHA256 (`grantgate-approval-v1`) binding all 8 ticket fields.
 pub fn compute_ticket_mac(
     key: &[u8; 32],
     binding: &ApprovalBinding<'_>,
@@ -188,7 +188,7 @@ pub fn compute_ticket_mac(
     ensure_no_newline(binding.expires_at)?;
 
     let canonical = format!(
-        "agentgate-approval-v1\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "grantgate-approval-v1\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         binding.approval_id,
         binding.nonce,
         binding.agent_session_id,

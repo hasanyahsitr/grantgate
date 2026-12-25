@@ -1,6 +1,6 @@
 //! Desktop IPC controller and ephemeral `127.0.0.1` GitHub App Manifest listener.
 //!
-//! All control-plane business logic lives here inside `agentgate-core` so the Tauri
+//! All control-plane business logic lives here inside `grantgate-core` so the Tauri
 //! crate remains a thin `#[tauri::command]` bridge and agents can never reach control
 //! endpoints over the agent-facing HTTP gateway.
 
@@ -315,15 +315,15 @@ async fn handle_manifest_start(
     let action_escaped = escape_html_attr(&action_url);
     Html(format!(
         r#"<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>AgentGate GitHub App Kurulumu</title></head>
+<html lang="tr"><head><meta charset="utf-8"><title>GrantGate GitHub App Kurulumu</title></head>
 <body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e6e9ef;padding:32px;">
-<h1>AgentGate GitHub App Kurulumu</h1>
+<h1>GrantGate GitHub App Kurulumu</h1>
 <p>Tek depoya sınırlı izinlerle GitHub'a yönlendiriliyorsunuz…</p>
-<form id="ag-manifest-form" action="{action_escaped}" method="post">
+<form id="gg-manifest-form" action="{action_escaped}" method="post">
   <input type="hidden" name="manifest" value="{manifest_escaped}" />
   <button type="submit" style="padding:10px 16px;cursor:pointer;">GitHub'da Devam Et</button>
 </form>
-<script>document.getElementById('ag-manifest-form').submit();</script>
+<script>document.getElementById('gg-manifest-form').submit();</script>
 </body></html>"#
     ))
     .into_response()
@@ -417,9 +417,9 @@ async fn handle_manifest_callback(
                 r#"<!doctype html>
 <html lang="tr"><head><meta charset="utf-8"><title>Kurulum Tamamlandı</title></head>
 <body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e6e9ef;padding:32px;">
-<h1>AgentGate GitHub App Kaydedildi</h1>
+<h1>GrantGate GitHub App Kaydedildi</h1>
 <p>App ID: <strong>{}</strong> ({}) — özel anahtar güvenli depoya yazıldı.</p>
-<p>Bu sekmeyi kapatıp AgentGate masaüstü uygulamasına dönebilirsiniz.</p>
+<p>Bu sekmeyi kapatıp GrantGate masaüstü uygulamasına dönebilirsiniz.</p>
 </body></html>"#,
                 res.app_id,
                 escape_html_attr(&res.app_slug)
@@ -480,7 +480,7 @@ impl DesktopController {
     }
 
     pub fn from_default_or_env() -> Result<Self, DesktopError> {
-        let config_path = env::var("AGENTGATE_CONFIG")
+        let config_path = env::var("GRANTGATE_CONFIG")
             .ok()
             .filter(|s| !s.trim().is_empty())
             .map(PathBuf::from)
@@ -695,7 +695,7 @@ impl DesktopController {
         let name = app_name
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())
-            .unwrap_or_else(|| "agentgate-local".to_string());
+            .unwrap_or_else(|| "grantgate-local".to_string());
         let web_base = github_web_base_url
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty())

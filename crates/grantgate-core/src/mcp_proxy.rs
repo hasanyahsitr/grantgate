@@ -174,7 +174,7 @@ async fn github_get_json(state: &GatewayState, path: &str) -> Result<(StatusCode
         .get(url)
         .bearer_auth(iat.expose())
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "agentgate/0.1")
+        .header("User-Agent", "grantgate/0.1")
         .send()
         .await
         .map_err(|e| format!("upstream request failed: {e}"))?;
@@ -199,7 +199,7 @@ async fn github_post_json(
         .post(url)
         .bearer_auth(iat.expose())
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "agentgate/0.1")
+        .header("User-Agent", "grantgate/0.1")
         .json(body)
         .send()
         .await
@@ -225,7 +225,7 @@ async fn github_put_json(
         .put(url)
         .bearer_auth(iat.expose())
         .header("Accept", "application/vnd.github+json")
-        .header("User-Agent", "agentgate/0.1")
+        .header("User-Agent", "grantgate/0.1")
         .json(body)
         .send()
         .await
@@ -1204,7 +1204,7 @@ async fn handle_mcp(
             json!({
                 "protocolVersion": "2024-11-05",
                 "capabilities": { "tools": {} },
-                "serverInfo": { "name": "agentgate", "version": env!("CARGO_PKG_VERSION") }
+                "serverInfo": { "name": "grantgate", "version": env!("CARGO_PKG_VERSION") }
             }),
         ),
         "notifications/initialized" => StatusCode::ACCEPTED.into_response(),

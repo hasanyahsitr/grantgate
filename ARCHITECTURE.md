@@ -1,8 +1,8 @@
-# agentgate — Mimari Tasarım (`ARCHITECTURE.md`)
+# grantgate — Mimari Tasarım (`ARCHITECTURE.md`)
 
 > **"Give AI agents access, not unlimited authority."**
 
-Bu belge, `agentgate` MVP’sinin (GitHub + `codex` / `claude-code` + 1 izinli depo) bileşen akışını, güvenlik kurallarını, SQLite tablo şemasını, kriptografik onay bileti yapısını, `policy.toml` formatını ve 10 kabul testi eşleşmesini tanımlar.
+Bu belge, `grantgate` MVP’sinin (GitHub + `codex` / `claude-code` + 1 izinli depo) bileşen akışını, güvenlik kurallarını, SQLite tablo şemasını, kriptografik onay bileti yapısını, `policy.toml` formatını ve 10 kabul testi eşleşmesini tanımlar.
 
 ---
 
@@ -15,7 +15,7 @@ flowchart LR
         Claude["Claude Code"]
     end
 
-    subgraph Gateway["agentgate Yerel Geçidi (127.0.0.1:18420)"]
+    subgraph Gateway["grantgate Yerel Geçidi (127.0.0.1:18420)"]
         GitProxy["Smart HTTP Git Proxy<br/>/git/&lt;owner&gt;/&lt;repo&gt;.git/..."]
         McpProxy["MCP Proxy<br/>POST /mcp + stdio bridge"]
         Setup["GitHub App Manifest<br/>/setup/github-app"]
@@ -39,9 +39,9 @@ flowchart LR
     Upstream["Upstream GitHub<br/>(api.github.com / github.com)"]
 
     Codex -->|"yalnızca agent_session_token"| GitProxy
-    Codex -->|"agentgate-cli mcp-bridge"| McpProxy
+    Codex -->|"grantgate-cli mcp-bridge"| McpProxy
     Claude -->|"yalnızca agent_session_token"| GitProxy
-    Claude -->|"agentgate-cli mcp-bridge"| McpProxy
+    Claude -->|"grantgate-cli mcp-bridge"| McpProxy
 
     GitProxy --> SessionAuth
     McpProxy --> SessionAuth
@@ -86,8 +86,8 @@ flowchart LR
      - `allow_branch_delete = false` iken herhangi bir dal silme.
      - `allowed_branch_prefixes` (`refs/heads/feature/`) dışındaki bir ref’e push.
 
-### 2.2 MCP Proxy (`POST /mcp` + `agentgate-cli mcp-bridge`)
-- Geçit Streamable HTTP JSON-RPC (`POST /mcp`) sunar; Codex ve Claude Code uyumluluğu için `agentgate-cli mcp-bridge` ince bir stdio ↔ HTTP köprüsü sağlar.
+### 2.2 MCP Proxy (`POST /mcp` + `grantgate-cli mcp-bridge`)
+- Geçit Streamable HTTP JSON-RPC (`POST /mcp`) sunar; Codex ve Claude Code uyumluluğu için `grantgate-cli mcp-bridge` ince bir stdio ↔ HTTP köprüsü sağlar.
 - **Dar araç seti (yalnızca 4 araç):**
   - `read_repo` — izinli depoda dosya/ağaç/PR okuma.
   - `create_branch` — `refs/heads/feature/...` önekiyle özellik dalı oluşturma.
@@ -107,7 +107,7 @@ flowchart LR
 
 ## 3. SQLite Tablo Şeması
 
-Şema kaynağı: [0001_initial.sql](./crates/agentgate-core/migrations/0001_initial.sql). Veritabanı bağlantıları `WAL` journal modu ve `busy_timeout = 5000` (5 saniye) ile açılır.
+Şema kaynağı: [0001_initial.sql](./crates/grantgate-core/migrations/0001_initial.sql). Veritabanı bağlantıları `WAL` journal modu ve `busy_timeout = 5000` (5 saniye) ile açılır.
 
 ```sql
 PRAGMA foreign_keys = ON;
@@ -208,7 +208,7 @@ Her insan onayı aşağıdaki **8 alana** kriptografik olarak bağlıdır:
 Anahtar: OS keychain / `0600` dosyada tutulan 32 baytlık yerel `approval_hmac_key`. Tüm alanlarda satır sonu (`\n`, `\r`) karakterleri enjeksiyonu önlemek için kesin olarak reddedilir:
 
 ```text
-agentgate-approval-v1
+grantgate-approval-v1
 {approval_id}
 {nonce}
 {agent_session_id}
@@ -252,7 +252,7 @@ WHERE approval_id = ?2
 ### Hash-Chain (Zincirli HMAC-SHA256)
 - İlk kayıt (genesis) için `prev_hash` = 64 adet `'0'` (`"000...000"`).
 - Her kayıt için `entry_hash = HMAC-SHA256(audit_chain_key, canonical_event_fields)` hesaplanır; `canonical_event_fields` sırasıyla `prev_hash`, `event_id`, `timestamp`, `agent_session_id`, `agent_type`, `channel`, `action`, `target_repo`, `decision`, `reason`, `request_summary_json`, `verification_status`, `verification_json` alanlarını içerir.
-- Yazma işlemi tekil SQLite transaction ile serileştirilir; `verify_audit_chain()` rutini baştan sona tüm zinciri yeniden hesaplayarak kurcalanma (tamper) olup olmadığını doğrular (Tauri arayüzü ve `agentgate-cli verify-audit` üzerinden çağrılır).
+- Yazma işlemi tekil SQLite transaction ile serileştirilir; `verify_audit_chain()` rutini baştan sona tüm zinciri yeniden hesaplayarak kurcalanma (tamper) olup olmadığını doğrular (Tauri arayüzü ve `grantgate-cli verify-audit` üzerinden çağrılır).
 
 ### İşlem Sonrası Doğrulama (Post-Action Verification)
 | İşlem | Doğrulanan Upstream Alanları | Başarı Koşulu |

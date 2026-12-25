@@ -1,4 +1,4 @@
-# AgentGate izole Docker sandbox ortamı.
+# GrantGate izole Docker sandbox ortamı.
 # Host üzerindeki ~/.ssh, ~/.gitconfig, ~/.config/gh, ~/.git-credentials veya
 # GITHUB_TOKEN / GH_TOKEN değerleri bu konteynere bağlanmaz.
 #
@@ -12,7 +12,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: agentgate-sandbox:local
+    image: grantgate-sandbox:local
     user: "1000:1000"
     init: true
     stdin_open: true
@@ -20,9 +20,9 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
-      AGENTGATE_GATEWAY_URL: "${AGENTGATE_GATEWAY_URL:-http://host.docker.internal:18420}"
-      AGENTGATE_SESSION_TOKEN: "${AGENTGATE_SESSION_TOKEN:-}"
-      AGENTGATE_ALLOWED_REPO: "${AGENTGATE_ALLOWED_REPO:-octo-org/agentgate-sandbox}"
+      GRANTGATE_GATEWAY_URL: "${GRANTGATE_GATEWAY_URL:-http://host.docker.internal:18420}"
+      GRANTGATE_SESSION_TOKEN: "${GRANTGATE_SESSION_TOKEN:-}"
+      GRANTGATE_ALLOWED_REPO: "${GRANTGATE_ALLOWED_REPO:-octo-org/grantgate-sandbox}"
       GIT_TERMINAL_PROMPT: "0"
       GIT_CONFIG_NOSYSTEM: "1"
     volumes:

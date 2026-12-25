@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "agentgate": {
-      "command": "agentgate-cli",
+    "grantgate": {
+      "command": "grantgate-cli",
       "args": ["mcp-bridge", "--url", "http://127.0.0.1:18420/mcp"],
       "env": {
-        "AGENTGATE_SESSION_TOKEN": "${AGENTGATE_SESSION_TOKEN}"
+        "GRANTGATE_SESSION_TOKEN": "${GRANTGATE_SESSION_TOKEN}"
       }
     }
   }

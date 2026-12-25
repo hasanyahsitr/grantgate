@@ -398,7 +398,7 @@ async fn handle_info_refs(
         .http_client
         .get(upstream_url)
         .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
-        .header(header::USER_AGENT, "agentgate/0.1")
+        .header(header::USER_AGENT, "grantgate/0.1")
         .send()
         .await
     {
@@ -515,7 +515,7 @@ async fn handle_upload_pack(
         .http_client
         .post(upstream_url)
         .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
-        .header(header::USER_AGENT, "agentgate/0.1");
+        .header(header::USER_AGENT, "grantgate/0.1");
     if let Some(ct) = headers.get(header::CONTENT_TYPE) {
         req = req.header(header::CONTENT_TYPE, ct.clone());
     }
@@ -702,7 +702,7 @@ async fn handle_receive_pack(
         .http_client
         .post(upstream_url)
         .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
-        .header(header::USER_AGENT, "agentgate/0.1");
+        .header(header::USER_AGENT, "grantgate/0.1");
     if let Some(ct) = headers.get(header::CONTENT_TYPE) {
         req = req.header(header::CONTENT_TYPE, ct.clone());
     }
@@ -769,7 +769,7 @@ async fn handle_fallback(
         verification_status: VerificationStatus::NotApplicable,
         verification: None,
     });
-    text_error(StatusCode::FORBIDDEN, "git path is not permitted by AgentGate")
+    text_error(StatusCode::FORBIDDEN, "git path is not permitted by GrantGate")
 }
 
 pub fn git_router() -> Router<GatewayState> {

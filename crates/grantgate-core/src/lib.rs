@@ -1,4 +1,4 @@
-//! Core gateway library for `agentgate`.
+//! Core gateway library for `grantgate`.
 //!
 //! Step 1 defines module boundaries and the embedded SQLite schema migration.
 //! Step 2 implements runtime logic and the 10 automated acceptance tests.

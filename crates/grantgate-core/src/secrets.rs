@@ -13,7 +13,7 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 use crate::config::{SecretStoreMode, StorageConfig};
 
-const KEYRING_SERVICE: &str = "dev.agentgate";
+const KEYRING_SERVICE: &str = "io.grantgate";
 
 #[derive(Debug, Error)]
 pub enum SecretError {

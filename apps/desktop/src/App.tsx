@@ -25,7 +25,7 @@ function App() {
     <main className="app">
       <header className="header">
         <div>
-          <h1>AgentGate</h1>
+          <h1>GrantGate</h1>
           <p className="subtitle">Give AI agents access, not unlimited authority.</p>
         </div>
         <div className="header-meta">

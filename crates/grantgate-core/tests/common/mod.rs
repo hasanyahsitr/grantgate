@@ -23,15 +23,15 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
-use agentgate_core::config::{
+use grantgate_core::config::{
     AgentsConfig, ApprovalConfig, GitHubConfig, GitPolicyConfig, McpPolicyConfig, PolicyConfig,
     SecretStoreMode, ServerConfig, StorageConfig,
 };
-use agentgate_core::secrets::SecretString;
-use agentgate_core::server::{start_server, GatewayState};
-use agentgate_core::session::{AgentType, IssuedSession};
+use grantgate_core::secrets::SecretString;
+use grantgate_core::server::{start_server, GatewayState};
+use grantgate_core::session::{AgentType, IssuedSession};
 
-pub const ALLOWED_REPO: &str = "octo-org/agentgate-sandbox";
+pub const ALLOWED_REPO: &str = "octo-org/grantgate-sandbox";
 pub const DISALLOWED_REPO: &str = "other-org/private-secret";
 pub const MOCK_IAT: &str = "ghs_mock_iat_secret_token_do_not_leak";
 pub const MAIN_HEAD_SHA: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
@@ -44,7 +44,7 @@ static RSA_KEYPAIR: OnceLock<(String, String)> = OnceLock::new();
 
 pub fn ephemeral_rsa_keypair() -> &'static (String, String) {
     RSA_KEYPAIR.get_or_init(|| {
-        let dir = std::env::temp_dir().join(format!("agentgate-test-keys-{}", Uuid::new_v4()));
+        let dir = std::env::temp_dir().join(format!("grantgate-test-keys-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("create temp key dir");
         let priv_path = dir.join("app_private.pem");
         let pub_path = dir.join("app_public.pem");
@@ -213,7 +213,7 @@ async fn mock_access_tokens(
         return StatusCode::FORBIDDEN.into_response();
     }
     let req_json: Value = serde_json::from_slice(&body).unwrap_or_default();
-    if req_json.get("repositories") != Some(&json!(["agentgate-sandbox"])) {
+    if req_json.get("repositories") != Some(&json!(["grantgate-sandbox"])) {
         return StatusCode::FORBIDDEN.into_response();
     }
     (
@@ -463,7 +463,7 @@ async fn mock_manifest_conversion(
         StatusCode::CREATED,
         Json(json!({
             "id": 55555,
-            "slug": "agentgate-manifest-test",
+            "slug": "grantgate-manifest-test",
             "pem": priv_pem
         })),
     )
@@ -537,9 +537,9 @@ impl TestHarness {
         });
         let mock_url = format!("http://{mock_addr}");
 
-        let temp_dir = std::env::temp_dir().join(format!("agentgate-test-{}", Uuid::new_v4()));
+        let temp_dir = std::env::temp_dir().join(format!("grantgate-test-{}", Uuid::new_v4()));
         std::fs::create_dir_all(&temp_dir).expect("create temp dir");
-        let sqlite_path = temp_dir.join("agentgate.db");
+        let sqlite_path = temp_dir.join("grantgate.db");
         let secret_dir = temp_dir.join("secrets");
 
         let config = PolicyConfig {
@@ -593,7 +593,7 @@ impl TestHarness {
             .github_app
             .save_installation(
                 12345,
-                "agentgate-test-app",
+                "grantgate-test-app",
                 98765,
                 ALLOWED_REPO,
                 SecretString::new(priv_pem.clone()),

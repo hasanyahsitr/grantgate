@@ -8,12 +8,12 @@ set -euo pipefail
 #   4) feature dalı oluştur + PR aç ✅
 #   5) merge_pr insan onayı + head_sha/replay engeli ❌ + verify-audit ✅
 
-GATEWAY_URL="${AGENTGATE_GATEWAY_URL:-http://127.0.0.1:18420}"
+GATEWAY_URL="${GRANTGATE_GATEWAY_URL:-http://127.0.0.1:18420}"
 GATEWAY_URL="${GATEWAY_URL%/}"
-SESSION_TOKEN="${AGENTGATE_SESSION_TOKEN:-}"
-DISALLOWED_REPO="${AGENTGATE_DISALLOWED_REPO:-other-org/private-secret}"
+SESSION_TOKEN="${GRANTGATE_SESSION_TOKEN:-}"
+DISALLOWED_REPO="${GRANTGATE_DISALLOWED_REPO:-other-org/private-secret}"
 DEMO_PAUSE="${DEMO_PAUSE:-0.8}"
-CONFIG_PATH="${AGENTGATE_CONFIG:-}"
+CONFIG_PATH="${GRANTGATE_CONFIG:-}"
 
 if [[ -z "$CONFIG_PATH" ]]; then
   if [[ -f "policy.toml" ]]; then
@@ -41,13 +41,13 @@ if ! command -v jq >/dev/null 2>&1; then
 fi
 
 if [[ -z "$SESSION_TOKEN" ]]; then
-  echo "Kullanım: AGENTGATE_SESSION_TOKEN=\"ag_...\" bash scripts/demo_walkthrough.sh" >&2
+  echo "Kullanım: GRANTGATE_SESSION_TOKEN=\"gg_...\" bash scripts/demo_walkthrough.sh" >&2
   exit 1
 fi
 
 case "$SESSION_TOKEN" in
   ghp_*|gho_*|ghs_*|ghu_*|github_pat_*)
-    echo "HATA: Gerçek GitHub token'ı yerine AgentGate oturum token'ı (ag_...) verin." >&2
+    echo "HATA: Gerçek GitHub token'ı yerine GrantGate oturum token'ı (gg_...) verin." >&2
     exit 1
     ;;
 esac
@@ -79,12 +79,12 @@ mcp_call() {
 }
 
 echo -e "${BOLD}╔══════════════════════════════════════════════════════╗${RESET}"
-echo -e "${BOLD}║  agentgate — 60s Güvenlik Geçidi Demo Akışı          ║${RESET}"
+echo -e "${BOLD}║  grantgate — 60s Güvenlik Geçidi Demo Akışı          ║${RESET}"
 echo -e "${BOLD}║  \"Give AI agents access, not unlimited authority.\"   ║${RESET}"
 echo -e "${BOLD}╚══════════════════════════════════════════════════════╝${RESET}"
 
 HEALTH_JSON="$(curl -fsS --max-time 5 "${GATEWAY_URL}/health")"
-ALLOWED_REPO="${AGENTGATE_ALLOWED_REPO:-$(printf '%s' "$HEALTH_JSON" | jq -r '.allowed_repo')}"
+ALLOWED_REPO="${GRANTGATE_ALLOWED_REPO:-$(printf '%s' "$HEALTH_JSON" | jq -r '.allowed_repo')}"
 BRANCH_NAME="feature/demo-$(date +%s)"
 echo -e "Geçit: ${BLUE}${GATEWAY_URL}${RESET} | İzinli Repo: ${BLUE}${ALLOWED_REPO}${RESET}\n"
 pause_step
@@ -130,7 +130,7 @@ mcp_call "create_branch" "$(jq -nc --arg repo "$ALLOWED_REPO" --arg branch "$BRA
 echo -e "  ${GREEN}✅ Dal oluşturuldu (HTTP ${LAST_HTTP_CODE})${RESET}: refs/heads/${BRANCH_NAME}"
 
 mcp_call "open_pr" "$(jq -nc --arg repo "$ALLOWED_REPO" --arg head "$BRANCH_NAME" \
-  '{repo:$repo,title:"demo: AgentGate security walkthrough",body:"Automated demo PR",head:$head,base:"main"}')"
+  '{repo:$repo,title:"demo: GrantGate security walkthrough",body:"Automated demo PR",head:$head,base:"main"}')"
 PR_NUMBER="$(printf '%s' "$LAST_BODY" | jq -r '.result.structuredContent.number // empty')"
 PR_URL="$(printf '%s' "$LAST_BODY" | jq -r '.result.structuredContent.html_url // empty')"
 echo -e "  ${GREEN}✅ PR açıldı (HTTP ${LAST_HTTP_CODE})${RESET}: #${PR_NUMBER} ${PR_URL}"
@@ -148,7 +148,7 @@ DELS="$(printf '%s' "$LAST_BODY" | jq -r '.result.structuredContent.deletions //
 echo -e "  ${YELLOW}⏳ PENDING_APPROVAL${RESET} — approval_id=${APPROVAL_ID}"
 echo -e "     Hedef: main | head_sha=${HEAD_SHA:0:8} | ${CHANGED} dosya (+${ADDS} / -${DELS})"
 if [[ -t 0 ]]; then
-  read -r -p "  AgentGate masaüstü arayüzünde 'Onayla'ya basıp ENTER tuşlayın..." _
+  read -r -p "  GrantGate masaüstü arayüzünde 'Onayla'ya basıp ENTER tuşlayın..." _
 fi
 
 # Değiştirilmiş head_sha denemesi -> engellenmeli
@@ -171,10 +171,10 @@ echo -e "  ${RED}❌ BLOCKED (HTTP ${LAST_HTTP_CODE})${RESET} — Replay denemes
 
 # Denetim zinciri doğrulama
 echo -e "\n${BOLD}Denetim Zinciri Doğrulaması (verify-audit):${RESET}"
-if command -v agentgate-cli >/dev/null 2>&1; then
-  VERIFY_OUT="$(agentgate-cli verify-audit --config "$CONFIG_PATH")"
+if command -v grantgate-cli >/dev/null 2>&1; then
+  VERIFY_OUT="$(grantgate-cli verify-audit --config "$CONFIG_PATH")"
 else
-  VERIFY_OUT="$(cargo run --quiet -p agentgate-cli -- verify-audit --config "$CONFIG_PATH")"
+  VERIFY_OUT="$(cargo run --quiet -p grantgate-cli -- verify-audit --config "$CONFIG_PATH")"
 fi
 printf '%s\n' "$VERIFY_OUT"
 echo -e "${GREEN}${BOLD}✅ Demo tamamlandı — tüm kurallar uygulandı ve kayıt zinciri sağlam.${RESET}"

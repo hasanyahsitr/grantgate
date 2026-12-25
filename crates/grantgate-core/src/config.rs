@@ -296,7 +296,7 @@ mod tests {
         assert_eq!(cfg.server.max_git_body_bytes, 52_428_800);
         assert_eq!(cfg.server.max_git_pktline_header_bytes, 65_536);
         assert_eq!(cfg.server.max_git_ref_updates, 1000);
-        assert_eq!(cfg.github.allowed_repo, "octo-org/agentgate-sandbox");
+        assert_eq!(cfg.github.allowed_repo, "octo-org/grantgate-sandbox");
     }
 
     #[test]

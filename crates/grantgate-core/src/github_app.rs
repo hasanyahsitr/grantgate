@@ -226,7 +226,7 @@ impl GitHubAppTokenBroker {
             .http_client
             .post(url)
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "agentgate/0.1")
+            .header("User-Agent", "grantgate/0.1")
             .send()
             .await?;
         let status = resp.status();
@@ -287,7 +287,7 @@ impl GitHubAppTokenBroker {
             .post(url)
             .bearer_auth(app_jwt.expose())
             .header("Accept", "application/vnd.github+json")
-            .header("User-Agent", "agentgate/0.1")
+            .header("User-Agent", "grantgate/0.1")
             .json(&serde_json::json!({
                 "repositories": [repo_name],
                 "permissions": {
