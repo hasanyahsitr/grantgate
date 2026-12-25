@@ -66,7 +66,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
     e.preventDefault();
     const parsed = Number(installationInput.trim());
     if (!Number.isInteger(parsed) || parsed <= 0) {
-      setError("Installation ID pozitif bir tam sayı olmalıdır.");
+      setError("Installation ID must be a positive integer.");
       return;
     }
     setBusy(true);
@@ -85,13 +85,13 @@ export function GitHubSetupPanel({ onMutated }: Props) {
   return (
     <section className="panel panel-wide">
       <div className="panel-header">
-        <h2>GitHub App Manifest Kurulumu</h2>
+        <h2>GitHub App Manifest Setup</h2>
         <span
           className={`status-badge ${
             status?.configured ? "badge-allow" : "badge-pending"
           }`}
         >
-          {status?.configured ? "YAPILANDIRILDI" : "KURULUM GEREKLİ"}
+          {status?.configured ? "Connected" : "Setup Required"}
         </span>
       </div>
 
@@ -100,7 +100,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
       <div className="setup-grid">
         <div className="meta-grid">
           <span>
-            İzinli tek depo:{" "}
+            Allowed repository:{" "}
             <code className="mono">{status?.allowed_repo ?? "—"}</code>
           </span>
           <span>
@@ -111,11 +111,11 @@ export function GitHubSetupPanel({ onMutated }: Props) {
           </span>
           <span>
             Installation ID:{" "}
-            <strong>{status?.installation_id ?? "Atanmadı"}</strong>
+            <strong>{status?.installation_id ?? "Unassigned"}</strong>
           </span>
           <span>
-            Özel anahtar konumu:{" "}
-            <code>{status?.key_storage_ref ?? "Keychain / 0600 dosya"}</code>
+            Private key storage:{" "}
+            <code>{status?.key_storage_ref ?? "OS Keychain / 0600 file"}</code>
           </span>
         </div>
 
@@ -126,14 +126,13 @@ export function GitHubSetupPanel({ onMutated }: Props) {
             disabled={busy}
             onClick={() => void handleStartManifest()}
           >
-            GitHub App Kurulumunu Başlat
+            Start GitHub App Setup
           </button>
 
           {flow && (
             <div className="flow-note">
-              <strong>Yerel geri dönüş dinleniyor</strong> (yalnızca{" "}
-              <code>127.0.0.1</code>, rastgele <code>state</code> doğrulamalı,
-              tek kullanımlık).
+              <strong>Listening for local callback</strong> (<code>127.0.0.1</code>{" "}
+              only, random <code>state</code> verified, one-shot).
               <div className="muted mono">Callback: {flow.callback_url}</div>
               <a
                 href={flow.start_url}
@@ -141,7 +140,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
                 rel="noreferrer"
                 className="link"
               >
-                Tarayıcı açılmadıysa bağlantıyı aç
+                Open in browser manually
               </a>
             </div>
           )}
@@ -159,7 +158,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
                 onChange={(e) => setInstallationInput(e.target.value)}
               />
               <button type="submit" className="btn btn-ghost" disabled={busy}>
-                ID Kaydet
+                Save ID
               </button>
               {status.install_url && (
                 <a
@@ -168,7 +167,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
                   rel="noreferrer"
                   className="link"
                 >
-                  Tek depoya kur
+                  Install on allowed repo
                 </a>
               )}
             </form>
@@ -177,8 +176,8 @@ export function GitHubSetupPanel({ onMutated }: Props) {
       </div>
 
       <p className="security-note">
-        Ham <code>.pem</code> özel anahtarı ve kısa ömürlü token hiçbir zaman
-        arayüze döndürülmez; yalnızca güvenli depoda tutulur.
+        Raw <code>.pem</code> private keys and short-lived tokens are never
+        returned to the UI; they remain in secure local storage.
       </p>
     </section>
   );

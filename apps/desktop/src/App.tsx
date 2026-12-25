@@ -35,7 +35,7 @@ function App() {
               <span className="pill mono">{info.allowed_repo}</span>
             </>
           ) : (
-            <span className="pill">Tauri IPC bekleniyor</span>
+            <span className="pill">Waiting for Tauri IPC</span>
           )}
         </div>
       </header>

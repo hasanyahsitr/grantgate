@@ -64,22 +64,22 @@ export function SessionsPanel({ onMutated }: Props) {
       await navigator.clipboard.writeText(oneTimeToken);
       setCopied(true);
     } catch {
-      setError("Panoya kopyalanamadı; token'ı elle seçip kopyalayın.");
+      setError("Could not copy to clipboard; select and copy the token manually.");
     }
   };
 
   return (
     <section className="panel">
       <div className="panel-header">
-        <h2>Ajan Oturumları</h2>
+        <h2>Agent Sessions</h2>
         <span className="pill">
-          {sessions.filter((s) => s.status === "active").length} aktif
+          {sessions.filter((s) => s.status === "active").length} active
         </span>
       </div>
 
       <form className="inline-form" onSubmit={(e) => void handleCreate(e)}>
         <select
-          aria-label="Ajan türü"
+          aria-label="Agent type"
           value={agentType}
           onChange={(e) => setAgentType(e.target.value as "codex" | "claude-code")}
         >
@@ -88,12 +88,12 @@ export function SessionsPanel({ onMutated }: Props) {
         </select>
         <input
           type="text"
-          placeholder="Oturum adı (isteğe bağlı)"
+          placeholder="Session name (optional)"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
         />
         <button type="submit" className="btn btn-primary" disabled={busy}>
-          Oturum Oluştur
+          Create Session
         </button>
       </form>
 
@@ -102,13 +102,13 @@ export function SessionsPanel({ onMutated }: Props) {
       {oneTimeToken && (
         <div className="token-box">
           <div className="token-box-header">
-            <strong>Tek seferlik oturum token’ı</strong>
-            <span>Kapatıldıktan sonra tekrar gösterilmez.</span>
+            <strong>One-time session token</strong>
+            <span>Shown once — cannot be viewed again after closing.</span>
           </div>
           <code className="token-value">{oneTimeToken}</code>
           <div className="button-row">
             <button type="button" className="btn btn-primary" onClick={() => void handleCopy()}>
-              {copied ? "Kopyalandı" : "Kopyala"}
+              {copied ? "Copied" : "Copy"}
             </button>
             <button
               type="button"
@@ -118,14 +118,14 @@ export function SessionsPanel({ onMutated }: Props) {
                 setCopied(false);
               }}
             >
-              Kapat
+              Dismiss
             </button>
           </div>
         </div>
       )}
 
       {sessions.length === 0 ? (
-        <p className="empty-state">Henüz oturum oluşturulmadı.</p>
+        <p className="empty-state">No agent sessions yet.</p>
       ) : (
         <div className="stack">
           {sessions.map((s) => (
@@ -139,7 +139,7 @@ export function SessionsPanel({ onMutated }: Props) {
                       s.status === "active" ? "badge-allow" : "badge-revoked"
                     }`}
                   >
-                    {s.status === "active" ? "AKTİF" : "İPTAL EDİLDİ"}
+                    {s.status === "active" ? "ACTIVE" : "REVOKED"}
                   </span>
                 </div>
                 <div className="muted mono">
@@ -152,7 +152,7 @@ export function SessionsPanel({ onMutated }: Props) {
                   className="btn btn-deny"
                   onClick={() => void handleRevoke(s.session_id)}
                 >
-                  İptal Et (Revoke)
+                  Revoke
                 </button>
               )}
             </div>

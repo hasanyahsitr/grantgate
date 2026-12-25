@@ -73,15 +73,15 @@ export function ApprovalQueuePanel({ onMutated }: Props) {
   return (
     <section className="panel">
       <div className="panel-header">
-        <h2>Canlı Onay Kuyruğu</h2>
-        <span className="pill">{approvals.length} bekliyor</span>
+        <h2>Live Approval Queue</h2>
+        <span className="pill">{approvals.length} pending</span>
       </div>
 
       {error && <div className="error-box">{error}</div>}
 
       {approvals.length === 0 ? (
         <p className="empty-state">
-          Bekleyen <code>merge_pr</code> onay talebi yok.
+          No pending <code>merge_pr</code> approval requests.
         </p>
       ) : (
         <div className="stack">
@@ -96,24 +96,24 @@ export function ApprovalQueuePanel({ onMutated }: Props) {
                     <span className="pr-badge">PR #{card.pr_number}</span>
                   </div>
                   <span className={`ttl-badge ${ttl <= 30 ? "ttl-low" : ""}`}>
-                    {expired ? "Süre doldu" : `Kalan TTL: ${ttl} sn`}
+                    {expired ? "Expired" : `TTL: ${ttl}s`}
                   </span>
                 </div>
 
-                <div className="approval-title">{card.pr_title || "PR Birleştirme"}</div>
+                <div className="approval-title">{card.pr_title || "Pull Request Merge"}</div>
 
                 <div className="meta-grid">
                   <span>
-                    Ajan: <strong>{card.agent_name}</strong> ({card.agent_type})
+                    Agent: <strong>{card.agent_name}</strong> ({card.agent_type})
                   </span>
                   <span>
-                    Hedef dal: <code>{card.target_branch}</code>
+                    Target branch: <code>{card.target_branch}</code>
                   </span>
                   <span>
-                    Değişen dosya: <strong>{card.changed_files}</strong>
+                    Changed files: <strong>{card.changed_files}</strong>
                   </span>
                   <span>
-                    Satır:{" "}
+                    Diff:{" "}
                     <span className="diff-add">+{card.additions}</span>{" "}
                     <span className="diff-del">-{card.deletions}</span>
                   </span>
@@ -130,7 +130,7 @@ export function ApprovalQueuePanel({ onMutated }: Props) {
                     disabled={busyId === card.approval_id || expired}
                     onClick={() => void handleDecision(card.approval_id, true)}
                   >
-                    Onayla
+                    Approve
                   </button>
                   <button
                     type="button"
@@ -138,7 +138,7 @@ export function ApprovalQueuePanel({ onMutated }: Props) {
                     disabled={busyId === card.approval_id || expired}
                     onClick={() => void handleDecision(card.approval_id, false)}
                   >
-                    Reddet
+                    Deny
                   </button>
                 </div>
               </article>

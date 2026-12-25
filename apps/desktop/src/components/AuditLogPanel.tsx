@@ -27,7 +27,8 @@ function decisionBadgeClass(decision: string): string {
 function formatShortTime(ts: string): string {
   const dt = new Date(ts);
   if (Number.isNaN(dt.getTime())) return ts;
-  return dt.toLocaleTimeString("tr-TR", {
+  return dt.toLocaleTimeString("en-US", {
+    hour12: false,
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
@@ -74,7 +75,7 @@ export function AuditLogPanel({ refreshSignal }: Props) {
   return (
     <section className="panel panel-wide">
       <div className="panel-header">
-        <h2>Denetim Kaydı (Audit Log)</h2>
+        <h2>Audit Log</h2>
         <div className="header-actions">
           {chain && (
             <span
@@ -83,8 +84,8 @@ export function AuditLogPanel({ refreshSignal }: Props) {
               }`}
             >
               {chain.valid
-                ? `Zincir Sağlam (${chain.checked_events} kayıt)`
-                : `Kurcalama Tespit Edildi (seq ${chain.first_broken_seq ?? "?"})`}
+                ? `Chain Verified (${chain.checked_events} events)`
+                : `Tampering Detected (seq ${chain.first_broken_seq ?? "?"})`}
             </span>
           )}
           <button
@@ -93,7 +94,7 @@ export function AuditLogPanel({ refreshSignal }: Props) {
             disabled={verifying}
             onClick={() => void handleVerify()}
           >
-            {verifying ? "Doğrulanıyor…" : "Zinciri Doğrula"}
+            {verifying ? "Verifying…" : "Verify Chain"}
           </button>
         </div>
       </div>
@@ -101,19 +102,19 @@ export function AuditLogPanel({ refreshSignal }: Props) {
       {error && <div className="error-box">{error}</div>}
 
       {events.length === 0 ? (
-        <p className="empty-state">Henüz denetim kaydı yok.</p>
+        <p className="empty-state">No audit events recorded yet.</p>
       ) : (
         <div className="table-wrap">
           <table className="audit-table">
             <thead>
               <tr>
                 <th>#</th>
-                <th>Zaman</th>
-                <th>Ajan</th>
-                <th>İşlem</th>
-                <th>Karar</th>
-                <th>Doğrulama</th>
-                <th>Neden</th>
+                <th>Time</th>
+                <th>Agent</th>
+                <th>Action</th>
+                <th>Decision</th>
+                <th>Verification</th>
+                <th>Reason</th>
               </tr>
             </thead>
             <tbody>

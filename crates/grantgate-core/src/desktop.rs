@@ -302,7 +302,7 @@ async fn handle_manifest_start(
 ) -> Response {
     let provided = query.state.as_deref().unwrap_or("");
     if !constant_time_eq_str(provided, &st.expected_state) {
-        return (StatusCode::FORBIDDEN, "Geçersiz state doğrulaması").into_response();
+        return (StatusCode::FORBIDDEN, "Invalid state verification").into_response();
     }
     let manifest = GitHubAppTokenBroker::build_manifest_json(&st.app_name, &st.callback_url);
     let manifest_escaped =
@@ -315,13 +315,13 @@ async fn handle_manifest_start(
     let action_escaped = escape_html_attr(&action_url);
     Html(format!(
         r#"<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>GrantGate GitHub App Kurulumu</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>GrantGate GitHub App Setup</title></head>
 <body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e6e9ef;padding:32px;">
-<h1>GrantGate GitHub App Kurulumu</h1>
-<p>Tek depoya sınırlı izinlerle GitHub'a yönlendiriliyorsunuz…</p>
+<h1>GrantGate GitHub App Setup</h1>
+<p>Redirecting to GitHub with single-repository least-privilege permissions…</p>
 <form id="gg-manifest-form" action="{action_escaped}" method="post">
   <input type="hidden" name="manifest" value="{manifest_escaped}" />
-  <button type="submit" style="padding:10px 16px;cursor:pointer;">GitHub'da Devam Et</button>
+  <button type="submit" style="padding:10px 16px;cursor:pointer;">Continue on GitHub</button>
 </form>
 <script>document.getElementById('gg-manifest-form').submit();</script>
 </body></html>"#
@@ -354,11 +354,11 @@ async fn handle_manifest_callback(
             verification_status: VerificationStatus::NotApplicable,
             verification: None,
         });
-        return (StatusCode::FORBIDDEN, "Geçersiz veya eksik state parametresi").into_response();
+        return (StatusCode::FORBIDDEN, "Invalid or missing state parameter").into_response();
     }
 
     let Some(code) = query.code.as_deref().filter(|c| !c.trim().is_empty()) else {
-        return (StatusCode::BAD_REQUEST, "Eksik code parametresi").into_response();
+        return (StatusCode::BAD_REQUEST, "Missing code parameter").into_response();
     };
 
     if st
@@ -366,7 +366,7 @@ async fn handle_manifest_callback(
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        return (StatusCode::GONE, "Kurulum bağlantısı zaten kullanıldı").into_response();
+        return (StatusCode::GONE, "Setup callback link has already been used").into_response();
     }
 
     let installation_id = query.installation_id.unwrap_or(0).max(0);
@@ -415,11 +415,11 @@ async fn handle_manifest_callback(
             });
             Html(format!(
                 r#"<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>Kurulum Tamamlandı</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>Setup Complete</title></head>
 <body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e6e9ef;padding:32px;">
-<h1>GrantGate GitHub App Kaydedildi</h1>
-<p>App ID: <strong>{}</strong> ({}) — özel anahtar güvenli depoya yazıldı.</p>
-<p>Bu sekmeyi kapatıp GrantGate masaüstü uygulamasına dönebilirsiniz.</p>
+<h1>GrantGate GitHub App Saved</h1>
+<p>App ID: <strong>{}</strong> ({}) — private key saved to secure local storage.</p>
+<p>You can close this tab and return to the GrantGate desktop app.</p>
 </body></html>"#,
                 res.app_id,
                 escape_html_attr(&res.app_slug)
@@ -449,9 +449,9 @@ async fn handle_manifest_callback(
                 StatusCode::BAD_GATEWAY,
                 Html(format!(
                     r#"<!doctype html>
-<html lang="tr"><head><meta charset="utf-8"><title>Kurulum Hatası</title></head>
+<html lang="en"><head><meta charset="utf-8"><title>Setup Failed</title></head>
 <body style="font-family:system-ui,sans-serif;background:#0f1115;color:#e6e9ef;padding:32px;">
-<h1>Kurulum Tamamlanamadı</h1>
+<h1>Setup Could Not Be Completed</h1>
 <p>{}</p>
 </body></html>"#,
                     escape_html_attr(&msg)
@@ -533,7 +533,7 @@ impl DesktopController {
                 .iter()
                 .find(|s| s.session_id == rec.agent_session_id)
                 .map(|s| (s.display_name.clone(), s.agent_type.clone()))
-                .unwrap_or_else(|| ("Bilinmeyen Ajan".to_string(), "unknown".to_string()));
+                .unwrap_or_else(|| ("Unknown Agent".to_string(), "unknown".to_string()));
             cards.push(approval_to_dto(rec, agent_name, agent_type));
         }
         Ok(cards)
@@ -550,7 +550,7 @@ impl DesktopController {
             .iter()
             .find(|s| s.session_id == updated.agent_session_id)
             .map(|s| (s.display_name.clone(), s.agent_type.clone()))
-            .unwrap_or_else(|| ("Bilinmeyen Ajan".to_string(), "unknown".to_string()));
+            .unwrap_or_else(|| ("Unknown Agent".to_string(), "unknown".to_string()));
         Ok(approval_to_dto(updated, agent_name, agent_type))
     }
 
@@ -569,14 +569,14 @@ impl DesktopController {
             "claude-code" => AgentType::ClaudeCode,
             other => {
                 return Err(DesktopError::InvalidArgument(format!(
-                    "desteklenmeyen ajan türü '{other}' (codex veya claude-code olmalı)"
+                    "unsupported agent type '{other}' (expected codex or claude-code)"
                 )));
             }
         };
         let label = if display_name.trim().is_empty() {
             match parsed {
-                AgentType::Codex => "Codex Oturumu",
-                AgentType::ClaudeCode => "Claude Code Oturumu",
+                AgentType::Codex => "Codex Session",
+                AgentType::ClaudeCode => "Claude Code Session",
             }
         } else {
             display_name.trim()
@@ -641,7 +641,7 @@ impl DesktopController {
     ) -> Result<GitHubSetupStatusDto, DesktopError> {
         if installation_id <= 0 {
             return Err(DesktopError::InvalidArgument(
-                "installation_id pozitif bir sayı olmalıdır".into(),
+                "installation_id must be a positive integer".into(),
             ));
         }
         let info = self
