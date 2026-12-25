@@ -1,0 +1,14 @@
+target/
+node_modules/
+dist/
+apps/desktop/src-tauri/gen
+data/
+*.db
+*.db-wal
+*.db-shm
+*.pem
+*.secret
+.env
+.env.*
+*.zip
+.DS_Store

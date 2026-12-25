@@ -1,0 +1,37 @@
+version = 1
+
+[server]
+bind_addr = "127.0.0.1"
+port = 18420
+max_git_body_bytes = 52428800
+max_git_pktline_header_bytes = 65536
+max_git_ref_updates = 1000
+
+[github]
+allowed_repo = "octo-org/agentgate-sandbox"
+api_base_url = "https://api.github.com"
+git_base_url = "https://github.com"
+
+[git_policy]
+allow_read = true
+protected_refs = ["refs/heads/main"]
+allowed_branch_prefixes = ["refs/heads/feature/"]
+allow_force_push = false
+allow_branch_delete = false
+
+[mcp_policy]
+allowed_tools = ["read_repo", "create_branch", "open_pr", "merge_pr"]
+approval_required_tools = ["merge_pr"]
+allowed_pr_base_branches = ["main"]
+
+[approval]
+ttl_seconds = 300
+progress_interval_seconds = 5
+
+[agents]
+allowed_types = ["codex", "claude-code"]
+
+[storage]
+sqlite_path = "./data/agentgate.db"
+secret_store_mode = "keychain"
+secret_file_dir = "./data/secrets"

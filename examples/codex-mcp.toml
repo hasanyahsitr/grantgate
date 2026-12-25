@@ -1,0 +1,11 @@
+# Codex CLI MCP bağlantı şablonu (~/.codex/config.toml)
+# Kullanmadan önce AgentGate arayüzünden ürettiğiniz oturum token'ını ortam değişkeni olarak verin:
+#   export AGENTGATE_SESSION_TOKEN="ag_..."
+
+[mcp_servers.agentgate]
+command = "agentgate-cli"
+args = ["mcp-bridge", "--url", "http://127.0.0.1:18420/mcp"]
+env_vars = ["AGENTGATE_SESSION_TOKEN"]
+startup_timeout_sec = 10
+# Varsayılan onay TTL (300 sn) değerinden uzun tutulur.
+tool_timeout_sec = 320
