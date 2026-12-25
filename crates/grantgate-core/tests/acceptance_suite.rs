@@ -1138,3 +1138,19 @@ async fn test_16_ephemeral_manifest_callback_state_and_oneshot_shutdown() {
     assert!(ctrl.verify_audit_chain().unwrap().valid);
 }
 
+
+#[tokio::test]
+async fn test_17_antigravity_policy_identity_and_revocation() {
+    use grantgate_core::{desktop::DesktopController, server::GatewayState};
+    let h = TestHarness::new().await;
+    let original = DesktopController::new(h.state.clone());
+    assert!(original.create_session("antigravity", "denied").is_err());
+    let mut config = (*h.state.config).clone();
+    config.agents.allowed_types.push("antigravity".into());
+    let ctrl = DesktopController::new(GatewayState::from_config(config).unwrap());
+    let issued = ctrl.create_session("antigravity", "AGY").unwrap();
+    assert_eq!(issued.session.agent_type, "antigravity");
+    assert_eq!(issued.session.allowed_repo, ALLOWED_REPO);
+    assert!(ctrl.revoke_session(&issued.session.session_id).unwrap());
+    assert!(ctrl.verify_audit_chain().unwrap().valid);
+}

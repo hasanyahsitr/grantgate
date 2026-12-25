@@ -85,7 +85,7 @@ impl Database {
     }
 
     fn run_migrations(&self) -> Result<(), DbError> {
-        let conn = self.connect()?;
+        let mut conn = self.connect()?;
         conn.execute_batch(MIGRATION_0001_INITIAL)?;
         let already_applied: i64 = conn.query_row(
             "SELECT COUNT(*) FROM schema_migrations WHERE version = 1",
@@ -98,6 +98,20 @@ impl Database {
                 params![now_utc_ts()],
             )?;
         }
+        // Use a dedicated connection. Rebuilding the parent table must not cascade to approvals.
+        conn.pragma_update(None, "foreign_keys", false)?;
+        let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
+        let applied: bool = tx.query_row(
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=2)", [], |r| r.get(0),
+        )?;
+        if !applied {
+            tx.execute_batch(include_str!("../migrations/0002_antigravity.sql"))?;
+            if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
+                return Err(DbError::Sqlite(rusqlite::Error::InvalidQuery));
+            }
+            tx.execute("INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)", params![now_utc_ts()])?;
+        }
+        tx.commit()?;
         Ok(())
     }
 }

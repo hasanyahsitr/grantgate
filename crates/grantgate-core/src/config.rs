@@ -14,7 +14,7 @@ pub const DEFAULT_APPROVAL_TTL_SECONDS: u64 = 300;
 pub const DEFAULT_PROGRESS_INTERVAL_SECONDS: u64 = 5;
 
 pub const KNOWN_MCP_TOOLS: &[&str] = &["read_repo", "create_branch", "open_pr", "merge_pr"];
-pub const KNOWN_AGENT_TYPES: &[&str] = &["codex", "claude-code"];
+pub const KNOWN_AGENT_TYPES: &[&str] = &["codex", "claude-code", "antigravity"];
 
 #[derive(Debug, Error)]
 pub enum ConfigError {

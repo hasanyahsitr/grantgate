@@ -38,6 +38,8 @@ pub enum AgentType {
     Codex,
     #[serde(rename = "claude-code")]
     ClaudeCode,
+    #[serde(rename = "antigravity")]
+    Antigravity,
 }
 
 impl AgentType {
@@ -45,6 +47,7 @@ impl AgentType {
         match self {
             Self::Codex => "codex",
             Self::ClaudeCode => "claude-code",
+            Self::Antigravity => "antigravity",
         }
     }
 }

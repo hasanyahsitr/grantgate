@@ -153,7 +153,15 @@ impl KeychainSecretStore {
 impl SecretStore for KeychainSecretStore {
     fn get_secret(&self, key: &str) -> Result<Option<SecretString>, SecretError> {
         let entry = Self::entry(key)?;
-        match entry.get_password() {
+        #[cfg(windows)]
+        let result = match entry.get_secret() {
+            Ok(bytes) => Ok(String::from_utf8(bytes)
+                .map_err(|_| SecretError::InvalidEncoding("expected UTF-8".into()))?),
+            Err(err) => Err(err),
+        };
+        #[cfg(not(windows))]
+        let result = entry.get_password();
+        match result {
             Ok(secret) => Ok(Some(SecretString::new(secret))),
             Err(keyring::Error::NoEntry) => {
                 if let Some(fallback) = &self.fallback {
@@ -174,7 +182,12 @@ impl SecretStore for KeychainSecretStore {
 
     fn set_secret(&self, key: &str, value: &SecretString) -> Result<(), SecretError> {
         let entry = Self::entry(key)?;
-        match entry.set_password(value.expose()) {
+        // Store PEM bytes directly. UTF-16 password encoding can exceed WinCred's limit.
+        #[cfg(windows)]
+        let result = entry.set_secret(value.expose().as_bytes());
+        #[cfg(not(windows))]
+        let result = entry.set_password(value.expose());
+        match result {
             Ok(()) => Ok(()),
             Err(err) => {
                 if let Some(fallback) = &self.fallback {
@@ -211,6 +224,9 @@ pub fn build_secret_store(storage: &StorageConfig) -> Result<Arc<dyn SecretStore
     let file_store = FileSecretStore::new(&storage.secret_file_dir)?;
     match storage.secret_store_mode {
         SecretStoreMode::File => Ok(Arc::new(file_store)),
+        #[cfg(windows)]
+        SecretStoreMode::Keychain => Ok(Arc::new(KeychainSecretStore::new(None))),
+        #[cfg(not(windows))]
         SecretStoreMode::Keychain => Ok(Arc::new(KeychainSecretStore::new(Some(file_store)))),
     }
 }

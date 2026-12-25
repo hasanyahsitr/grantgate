@@ -567,9 +567,10 @@ impl DesktopController {
         let parsed = match agent_type.trim() {
             "codex" => AgentType::Codex,
             "claude-code" => AgentType::ClaudeCode,
+            "antigravity" => AgentType::Antigravity,
             other => {
                 return Err(DesktopError::InvalidArgument(format!(
-                    "unsupported agent type '{other}' (expected codex or claude-code)"
+                    "unsupported agent type '{other}' (expected codex, claude-code or antigravity)"
                 )));
             }
         };
@@ -577,6 +578,7 @@ impl DesktopController {
             match parsed {
                 AgentType::Codex => "Codex Session",
                 AgentType::ClaudeCode => "Claude Code Session",
+                AgentType::Antigravity => "Antigravity Session",
             }
         } else {
             display_name.trim()

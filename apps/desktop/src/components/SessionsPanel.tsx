@@ -8,7 +8,7 @@ interface Props {
 
 export function SessionsPanel({ onMutated }: Props) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [agentType, setAgentType] = useState<"codex" | "claude-code">("codex");
+  const [agentType, setAgentType] = useState<"codex" | "claude-code" | "antigravity">("codex");
   const [displayName, setDisplayName] = useState("");
   const [oneTimeToken, setOneTimeToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -81,10 +81,11 @@ export function SessionsPanel({ onMutated }: Props) {
         <select
           aria-label="Agent type"
           value={agentType}
-          onChange={(e) => setAgentType(e.target.value as "codex" | "claude-code")}
+          onChange={(e) => setAgentType(e.target.value as "codex" | "claude-code" | "antigravity")}
         >
           <option value="codex">codex</option>
           <option value="claude-code">claude-code</option>
+          <option value="antigravity">antigravity</option>
         </select>
         <input
           type="text"
