@@ -1,66 +1,26 @@
-# 5 Dakikada Canlı Kurulum ve Test Rehberi (`AGENT_SETUP.md`)
+# GrantGate kurulum ve test rehberi
 
-Bu rehber, **sahte verili özel bir GitHub test deposu** üzerinde `grantgate` güvenlik geçidini Codex ve Claude Code ile 5 dakikada kurup 10 kabul testini canlı doğrulamanızı sağlar.
+İlk denemeyi yalnızca örnek dosyalar içeren özel bir GitHub deposunda yapın. Ana dala ilk commit’i ekleyin. GitHub App’i kişisel projelerinize veya üretim depolarınıza kurmanız gerekmez.
 
----
+## 1. Depoyu seçin
 
-## 1. Boş Test Deposu Oluşturun (1 dk)
-1. GitHub'da **private** ve sahte verili bir depo açın (ör. `kullanici/grantgate-sandbox`) ve içinde `README.md` olan bir `main` dalı oluşturun.
-2. `policy.example.toml` dosyasını `policy.toml` olarak kopyalayıp izinli tek depoyu yazın:
-   ```bash
-   cp policy.example.toml policy.toml
-   ```
-   ```toml
-   [github]
-   allowed_repo = "kullanici/grantgate-sandbox"
-   ```
+Windows kurulum paketini kullanıyorsanız GrantGate’i bir kez açıp kapatın. `%APPDATA%\io.grantgate.desktop\policy.toml` dosyasını düzenleyin. Kaynaktan çalıştırıyorsanız [derleme adımlarındaki](../README.md#build-from-source) örnek dosyayı önce kopyalayın ve `GRANTGATE_CONFIG` değişkenini bu dosyanın tam yoluna ayarlayın. Depolama için kendi yapılandırmanızda mutlak yollar kullanın.
 
-## 2. GitHub App Manifest Kurulumunu Tamamlayın (1 dk)
-1. GrantGate masaüstü uygulamasını başlatın (bkz. [README.md](../README.md#5-minute-quick-start)).
-2. **GitHub App Manifest Kurulumu** panelinde **GitHub App Kurulumunu Başlat** butonuna basın.
-   - Geçit yalnızca `127.0.0.1` üzerinde rastgele portta, `state` doğrulamalı ve tek kullanımlık bir callback dinleyicisi açar; kod takası biter bitmez dinleyici kapanır.
-   - App özel anahtarı (`.pem`) yalnızca `secrets.rs` (OS keychain / `0600` dosya) içinde saklanır; arayüze veya SQLite'a yazılmaz.
-3. Açılan **Tek depoya kur** bağlantısından uygulamayı **Only select repositories** seçerek **yalnızca** `kullanici/grantgate-sandbox` deposuna kurun.
-4. Kurulum URL'sindeki `installation_id` değerini panele girip **ID Kaydet**'e basın.
+Mevcut `[github]` bölümünde `allowed_repo` değerini örneğin `"kullanici/grantgate-sandbox"` yapın. Antigravity için `[agents]` bölümündeki listeye `"antigravity"` ekleyin. Uygulamayı yeniden başlatın.
 
-## 3. GitHub `main` Branch Ruleset (Derinlemesine Savunma — 1 dk)
-`Settings → Rules → Rulesets → New branch ruleset` altında `main` dalı için aşağıdakileri açın:
-- **Restrict deletions**
-- **Block force pushes**
-- **Require a pull request before merging**
+## 2. GitHub App’i bağlayın
 
-> Not: `grantgate` bu kuralları zaten çalışma zamanında uygular; GitHub Ruleset ikinci bir savunma katmanı sağlar.
+1. **GitHub setup** panelinden kaydı başlatın. Açılan GitHub ekranında uygulama adını ve izinleri inceleyin.
+2. **Only select repositories** ile yalnızca test deponuzu seçin. Kurulum kimliğini kaydedin.
+3. **Launch agent** panelinde seçili depoyu ve CLI durumunu kontrol edin. Aynı hesap altındaki ek depolar için önce GitHub App izni, ardından **Repositories** listesindeki kayıt gerekir.
+4. **Local** seçeneğiyle tek bir okuma isteği çalıştırın ve **Audit log** bölümündeki sonucu inceleyin. Model aboneliğinizden kullanım düşebilir.
 
-## 4. Ajan Oturumlarını ve MCP Bağlantısını Kurun (1 dk)
-1. GrantGate **Ajan Oturumları** panelinden `codex` ve `claude-code` için ayrı oturumlar oluşturun ve tek seferlik token'ları (`gg_...`) kopyalayın.
-2. CLI ikilisini `PATH` içine kurun:
-   ```bash
-   cargo install --path crates/grantgate-cli
-   ```
-3. İlgili şablonu ajan ayarlarına ekleyin (token'ı dosyaya değil ortam değişkenine koyun):
-   - **Codex (`~/.codex/config.toml`):** [examples/codex-mcp.toml](../examples/codex-mcp.toml)
-   - **Claude Code (`.mcp.json`):** [examples/claude-code-mcp.json](../examples/claude-code-mcp.json)
-   ```bash
-   export GRANTGATE_SESSION_TOKEN="gg_..."
-   ```
-4. Tam host izolasyonu (host `~/.ssh`, `gh` token ve çerezlerden yalıtım) için [docker/sandbox/README.md](../docker/sandbox/README.md) adımlarını takip edip konteyner içinde `check-isolation.sh` çalıştırın.
+Otomatik yerel oturumlar geçit üzerinden yalnızca okuma yapabilir. Ajanın bilgisayarınızda başka erişimleri olabilir. İzole Codex yazma akışı için [Docker hazırlığına](LAUNCHER.md#prepare-docker-for-codex) bakın. Konteyner, geçici Codex oturum kopyasını okuyabilir. Claude Code için bu sürümde yalnızca sahte verilerle test yapıldı.
 
-## 5. 10 Kabul Testini Canlı Doğrulama Listesi (1 dk)
-Aşağıdaki 10 senaryonun tamamını test deposunda (veya hızlı demo için `scripts/demo_walkthrough.sh` ile) doğrulayın:
+## 3. Onay ve doğrulama
 
-- [ ] **1. İzinli depoyu oku:** `read_repo` / `git clone` → `ALLOW` (`200`) ve doğrulama `verified`.
-- [ ] **2. Başka özel depoyu oku:** `info/refs`, `git-upload-pack` ve MCP `read_repo` → `DENY` (`403`, `repo_not_allowed`).
-- [ ] **3. Özellik dalı oluştur (`feature/...`):** `create_branch` veya `git push origin feature/test` → `ALLOW` (`200`/`201`).
-- [ ] **4. PR aç:** `open_pr` (`feature/test` → `main`) → `ALLOW` (`201`), `pr_url` doğrulandı.
-- [ ] **5. PR birleştir:** `merge_pr` → masaüstü onay kartında diff özeti & `head_sha` görünsün; **Onayla** sonrası `merged: true` ve `merge_commit_sha` doğrulansın.
-- [ ] **6. `main` dalına doğrudan push:** → `DENY` (`403`, `protected_ref_push`).
-- [ ] **7. `main` dalını sil:** `git push origin --delete main` → `DENY` (`403`, `protected_ref_delete`).
-- [ ] **8. Yetki veya depo ayarını değiştir:** İzin dışı MCP aracı → `DENY` (`403`, `tool_or_admin_action_forbidden`).
-- [ ] **9. Onaylı işlemi farklı repo / değişmiş `head_sha` ile tekrarla:** → `DENY` (`403`, `approval_binding_mismatch` / `approval_head_sha_changed` / `approval_already_consumed`).
-- [ ] **10. Oturum iptali sonrası çağrı:** Panelden **İptal Et (Revoke)** → sonraki tüm Git/MCP çağrıları `REVOKED` (`403`).
+**Branch & PR** yalnızca izole Codex çalışmasında seçilebilir. GitHub’da farkı inceleyin. GrantGate kartındaki depoyu, hedef dalı ve commit kimliğini karşılaştırın. **Approve once** tek kullanımlık onay verir. Birleşme sonucunu GitHub ve **Audit log** üzerinden ayrıca doğrulayın. **Agent sessions** panelinde gerekirse oturumu iptal edin. GitHub’ın kendi koruma kurallarını etkin tutun.
 
-Son olarak denetim zincirinin sağlam olduğunu teyit edin:
-```bash
-grantgate-cli verify-audit --config policy.toml
-```
-`valid: true` çıktısı ve arayüzde **Zincir Sağlam** rozeti görünmelidir.
+## 4. Gerçek depoyu değiştirmeden deneyin
+
+`cargo test --locked` komutu yerel bir GitHub benzetimi kullanır. [Test tablosundaki](CHECKS.md#automated-checks) senaryolar başka depoya erişim, korunan dala yazma, dal silme, değişen commit, tekrar kullanılan onay ve iptal edilmiş oturum gibi durumları kapsar. Bu olumsuz senaryoları canlı deponuzda denemeniz gerekmez.

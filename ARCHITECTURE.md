@@ -2,7 +2,7 @@
 
 > **"Give AI agents access, not unlimited authority."**
 
-Bu belge, `grantgate` MVP’sinin (GitHub + `codex` / `claude-code` + 1 izinli depo) bileşen akışını, güvenlik kurallarını, SQLite tablo şemasını, kriptografik onay bileti yapısını, `policy.toml` formatını ve 10 kabul testi eşleşmesini tanımlar.
+GrantGate bir GitHub App kurulumu ve tek sahip altındaki depoları destekler. Her oturum yalnız bir depoya bağlıdır. Codex, Claude Code ve Antigravity yerel okuma için seçilebilir. İzole yazma ve PR akışı Codex ile sınırlıdır. Bu belge ilk mimariyi ve temel kabul senaryolarını açıklar. Güncel kapsam için [başlatıcı rehberine](docs/LAUNCHER.md) bakın.
 
 ---
 
