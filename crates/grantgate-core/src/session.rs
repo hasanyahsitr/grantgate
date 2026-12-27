@@ -91,7 +91,10 @@ pub fn hash_session_token(raw_token: &str) -> String {
 /// Extracts an agent session token from `Authorization: Bearer <token>` or
 /// `Authorization: Basic base64(user:<token>)` (Git Smart HTTP).
 pub fn extract_agent_token(headers: &HeaderMap) -> Option<String> {
-    let auth = headers.get(axum::http::header::AUTHORIZATION)?.to_str().ok()?;
+    let auth = headers
+        .get(axum::http::header::AUTHORIZATION)?
+        .to_str()
+        .ok()?;
     if let Some(bearer) = auth
         .strip_prefix("Bearer ")
         .or_else(|| auth.strip_prefix("bearer "))
@@ -135,6 +138,16 @@ impl SessionManager {
         display_name: &str,
         allowed_repo: &str,
     ) -> Result<IssuedSession, SessionError> {
+        self.issue(agent_type, display_name, allowed_repo, None)
+    }
+
+    pub(crate) fn issue(
+        &self,
+        agent_type: AgentType,
+        display_name: &str,
+        allowed_repo: &str,
+        launch: Option<bool>,
+    ) -> Result<IssuedSession, SessionError> {
         let agent_str = agent_type.as_str();
         if !self.allowed_types.iter().any(|t| t == agent_str) {
             return Err(SessionError::AgentTypeNotAllowed(agent_str.to_string()));
@@ -147,7 +160,8 @@ impl SessionManager {
         let token_hash = hash_session_token(&raw_token);
         let created_at = now_utc_ts();
 
-        let conn = self.db.connect()?;
+        let mut db = self.db.connect()?;
+        let conn = db.transaction()?;
         conn.execute(
             "INSERT INTO agent_sessions (
                 session_id, agent_type, display_name, token_hash, allowed_repo, status, created_at
@@ -162,6 +176,10 @@ impl SessionManager {
             ],
         )?;
 
+        if let Some(read_only) = launch {
+            conn.execute("INSERT INTO launch_leases(session_id,read_only,expires) VALUES(?1,?2,unixepoch()+900)",params![session_id,read_only])?;
+        }
+        conn.commit()?;
         self.audit.append(AuditRecordInput {
             agent_session_id: Some(session_id.clone()),
             agent_type: Some(agent_str.to_string()),
@@ -172,6 +190,7 @@ impl SessionManager {
             reason: "session_created".to_string(),
             request_summary: serde_json::json!({
                 "display_name": display_name,
+                "launch_read_only": launch,
                 "agent_type": agent_str,
             }),
             verification_status: VerificationStatus::NotApplicable,
@@ -245,7 +264,7 @@ impl SessionManager {
         let conn = self.db.connect()?;
         let status: Option<String> = conn
             .query_row(
-                "SELECT status FROM agent_sessions WHERE session_id = ?1",
+                "SELECT status FROM agent_sessions WHERE session_id = ?1 AND NOT EXISTS (SELECT 1 FROM launch_leases WHERE session_id=?1 AND expires<=unixepoch())",
                 params![session_id],
                 |r| r.get(0),
             )
@@ -254,6 +273,10 @@ impl SessionManager {
     }
 
     pub fn revoke_session(&self, session_id: &str) -> Result<bool, SessionError> {
+        self.end_session(session_id, "revoked_by_user")
+    }
+
+    pub(crate) fn end_session(&self, session_id: &str, reason: &str) -> Result<bool, SessionError> {
         let ts = now_utc_ts();
         let conn = self.db.connect()?;
         let meta: Option<(String, String)> = conn
@@ -278,7 +301,7 @@ impl SessionManager {
                 action: "session_revoked".to_string(),
                 target_repo: Some(repo),
                 decision: AuditDecision::Revoked,
-                reason: "revoked_by_user".to_string(),
+                reason: reason.to_string(),
                 request_summary: serde_json::json!({ "session_id": session_id }),
                 verification_status: VerificationStatus::NotApplicable,
                 verification: None,
@@ -289,6 +312,7 @@ impl SessionManager {
     }
 
     pub fn list_sessions(&self) -> Result<Vec<AgentSession>, SessionError> {
+        self.db.connect()?.execute("UPDATE agent_sessions SET status='revoked',revoked_at=?1 WHERE status='active' AND session_id IN (SELECT session_id FROM launch_leases WHERE expires<=unixepoch())",[now_utc_ts()])?;
         let conn = self.db.connect()?;
         let mut stmt = conn.prepare(
             "SELECT session_id, agent_type, display_name, allowed_repo, status,

@@ -1,3 +1,5 @@
+/.local/
+/policy.toml
 target/
 node_modules/
 dist/

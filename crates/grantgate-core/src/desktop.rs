@@ -211,11 +211,7 @@ fn session_to_dto(s: AgentSession) -> SessionSummaryDto {
     }
 }
 
-fn approval_to_dto(
-    rec: ApprovalRecord,
-    agent_name: String,
-    agent_type: String,
-) -> ApprovalCardDto {
+fn approval_to_dto(rec: ApprovalRecord, agent_name: String, agent_type: String) -> ApprovalCardDto {
     let head_sha_short = short_prefix(&rec.head_sha, 8);
     let remaining_seconds = if rec.status == ApprovalStatus::Pending {
         remaining_seconds_from(&rec.expires_at)
@@ -305,8 +301,7 @@ async fn handle_manifest_start(
         return (StatusCode::FORBIDDEN, "Invalid state verification").into_response();
     }
     let manifest = GitHubAppTokenBroker::build_manifest_json(&st.app_name, &st.callback_url);
-    let manifest_escaped =
-        escape_html_attr(&serde_json::to_string(&manifest).unwrap_or_default());
+    let manifest_escaped = escape_html_attr(&serde_json::to_string(&manifest).unwrap_or_default());
     let action_url = format!(
         "{}/settings/apps/new?state={}",
         st.github_web_base_url.trim_end_matches('/'),
@@ -366,7 +361,11 @@ async fn handle_manifest_callback(
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        return (StatusCode::GONE, "Setup callback link has already been used").into_response();
+        return (
+            StatusCode::GONE,
+            "Setup callback link has already been used",
+        )
+            .into_response();
     }
 
     let installation_id = query.installation_id.unwrap_or(0).max(0);
@@ -544,7 +543,10 @@ impl DesktopController {
         approval_id: &str,
         approve: bool,
     ) -> Result<ApprovalCardDto, DesktopError> {
-        let updated = self.gateway.approvals.decide_approval(approval_id, approve)?;
+        let updated = self
+            .gateway
+            .approvals
+            .decide_approval(approval_id, approve)?;
         let sessions = self.gateway.sessions.list_sessions()?;
         let (agent_name, agent_type) = sessions
             .iter()
@@ -564,6 +566,16 @@ impl DesktopController {
         agent_type: &str,
         display_name: &str,
     ) -> Result<CreatedSessionDto, DesktopError> {
+        self.create_session_for_repo(agent_type, display_name, self.gateway.policy.allowed_repo())
+    }
+
+    pub fn create_session_for_repo(
+        &self,
+        agent_type: &str,
+        display_name: &str,
+        repo: &str,
+    ) -> Result<CreatedSessionDto, DesktopError> {
+        let allowed_repo = self.gateway.checked_repository(repo)?;
         let parsed = match agent_type.trim() {
             "codex" => AgentType::Codex,
             "claude-code" => AgentType::ClaudeCode,
@@ -583,11 +595,10 @@ impl DesktopController {
         } else {
             display_name.trim()
         };
-        let allowed_repo = self.gateway.policy.allowed_repo();
         let issued = self
             .gateway
             .sessions
-            .create_session(parsed, label, allowed_repo)?;
+            .create_session(parsed, label, &allowed_repo)?;
         Ok(CreatedSessionDto {
             session: session_to_dto(issued.session),
             one_time_token: issued.token.expose().to_string(),

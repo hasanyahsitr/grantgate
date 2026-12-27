@@ -1,0 +1,2 @@
+docker/sandbox/*.sh text eol=lf
+docker/sandbox/Dockerfile* text eol=lf

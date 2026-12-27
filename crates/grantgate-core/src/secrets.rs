@@ -252,7 +252,20 @@ pub fn get_or_create_hmac_key(
 
     let mut key = Zeroizing::new([0u8; 32]);
     OsRng.fill_bytes(&mut *key);
-    let encoded = SecretString::new(hex::encode(&*key));
+    let encoded = SecretString::new(hex::encode(key.as_slice()));
     store.set_secret(key_name, &encoded)?;
     Ok(key)
+}
+
+#[test]
+#[ignore = "requires an unlocked native credential store on a disposable runner"]
+fn native_roundtrip_separate_entries() {
+    let key = format!("ci-{}", uuid::Uuid::new_v4());
+    let store = KeychainSecretStore::new(None);
+    let value = SecretString::new("grantgate-disposable-test-value".into());
+    store.set_secret(&key, &value).unwrap();
+    let read = KeychainSecretStore::new(None).get_secret(&key);
+    store.delete_secret(&key).unwrap();
+    assert_eq!(read.unwrap().unwrap().expose(), value.expose());
+    assert!(store.get_secret(&key).unwrap().is_none());
 }

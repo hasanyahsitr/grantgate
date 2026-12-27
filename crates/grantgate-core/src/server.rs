@@ -115,7 +115,9 @@ pub fn build_router(state: GatewayState) -> Router {
         .with_state(state)
 }
 
-pub async fn start_server(state: GatewayState) -> Result<(SocketAddr, JoinHandle<()>), ServerError> {
+pub async fn start_server(
+    state: GatewayState,
+) -> Result<(SocketAddr, JoinHandle<()>), ServerError> {
     let addr: SocketAddr = format!(
         "{}:{}",
         state.config.server.bind_addr, state.config.server.port

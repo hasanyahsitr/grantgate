@@ -74,6 +74,8 @@ struct ManifestConversionResponse {
 }
 
 struct CachedToken {
+    repo: String,
+    read_only: bool,
     token: SecretString,
     expires_at: DateTime<Utc>,
 }
@@ -85,6 +87,7 @@ pub struct GitHubAppTokenBroker {
     http_client: reqwest::Client,
     api_base_url: String,
     allowed_repo: String,
+    read_only: bool,
     cache: Arc<RwLock<Option<CachedToken>>>,
 }
 
@@ -102,10 +105,18 @@ impl GitHubAppTokenBroker {
             http_client,
             api_base_url: api_base_url.trim_end_matches('/').to_string(),
             allowed_repo: allowed_repo.to_ascii_lowercase(),
+            read_only: false,
             cache: Arc::new(RwLock::new(None)),
         }
     }
 
+    pub(crate) fn scoped(&self, repo: &str, read_only: bool) -> Self {
+        Self {
+            allowed_repo: repo.to_owned(),
+            read_only,
+            ..self.clone()
+        }
+    }
     pub fn api_base_url(&self) -> &str {
         &self.api_base_url
     }
@@ -133,8 +144,8 @@ impl GitHubAppTokenBroker {
         allowed_repo: &str,
         pem: SecretString,
     ) -> Result<(), GitHubAppError> {
-        let normalized_repo = normalize_repo(allowed_repo)
-            .map_err(|e| GitHubAppError::InvalidRepo(e.to_string()))?;
+        let normalized_repo =
+            normalize_repo(allowed_repo).map_err(|e| GitHubAppError::InvalidRepo(e.to_string()))?;
         self.secret_store.set_secret(GITHUB_APP_PEM_KEY, &pem)?;
         let key_ref = self.secret_store.key_ref(GITHUB_APP_PEM_KEY)?;
         let ts = now_utc_ts();
@@ -151,7 +162,14 @@ impl GitHubAppTokenBroker {
                 allowed_repo = excluded.allowed_repo,
                 key_ref = excluded.key_ref,
                 updated_at = excluded.updated_at",
-            params![app_id, app_slug, installation_id, normalized_repo, key_ref, ts],
+            params![
+                app_id,
+                app_slug,
+                installation_id,
+                normalized_repo,
+                key_ref,
+                ts
+            ],
         )?;
 
         *self.cache.write().await = None;
@@ -204,7 +222,11 @@ impl GitHubAppTokenBroker {
         })
     }
 
-    pub fn create_app_jwt(&self, app_id: i64, pem: &SecretString) -> Result<SecretString, GitHubAppError> {
+    pub fn create_app_jwt(
+        &self,
+        app_id: i64,
+        pem: &SecretString,
+    ) -> Result<SecretString, GitHubAppError> {
         let now = Utc::now().timestamp();
         let claims = AppJwtClaims {
             iat: now - 60,
@@ -259,7 +281,10 @@ impl GitHubAppTokenBroker {
         {
             let guard = self.cache.read().await;
             if let Some(cached) = guard.as_ref() {
-                if cached.expires_at > Utc::now() + Duration::seconds(60) {
+                if cached.repo == self.allowed_repo
+                    && cached.read_only == self.read_only
+                    && cached.expires_at > Utc::now() + Duration::seconds(60)
+                {
                     return Ok(cached.token.clone());
                 }
             }
@@ -273,7 +298,11 @@ impl GitHubAppTokenBroker {
             .get_secret(GITHUB_APP_PEM_KEY)?
             .ok_or(GitHubAppError::NotConfigured)?;
         let app_jwt = self.create_app_jwt(installation.app_id, &pem)?;
-        let (_, repo_name) = installation
+        if installation.allowed_repo.split('/').next() != self.allowed_repo.split('/').next() {
+            return Err(GitHubAppError::InvalidRepo(self.allowed_repo.clone()));
+        }
+        let access = if self.read_only { "read" } else { "write" };
+        let (_, repo_name) = self
             .allowed_repo
             .split_once('/')
             .ok_or_else(|| GitHubAppError::InvalidRepo(installation.allowed_repo.clone()))?;
@@ -291,8 +320,8 @@ impl GitHubAppTokenBroker {
             .json(&serde_json::json!({
                 "repositories": [repo_name],
                 "permissions": {
-                    "contents": "write",
-                    "pull_requests": "write",
+                    "contents": access,
+                    "pull_requests": access,
                     "metadata": "read"
                 }
             }))
@@ -317,6 +346,8 @@ impl GitHubAppTokenBroker {
         let token = SecretString::new(parsed.token);
 
         *self.cache.write().await = Some(CachedToken {
+            repo: self.allowed_repo.clone(),
+            read_only: self.read_only,
             token: token.clone(),
             expires_at,
         });

@@ -1,68 +1,24 @@
-name: Release
-
+name: Prepare Windows release candidate
 on:
-  push:
-    tags:
-      - "v*"
   workflow_dispatch:
-
 permissions:
-  contents: write
-
+  contents: read
+  actions: read
 jobs:
-  publish-tauri:
-    name: Build & Draft Release (${{ matrix.platform }})
-    runs-on: ${{ matrix.platform }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - platform: macos-latest
-            args: ""
-          - platform: ubuntu-22.04
-            args: ""
-          - platform: windows-latest
-            args: ""
-
+  verify:
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Linux system dependencies
-        if: matrix.platform == 'ubuntu-22.04'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libappindicator3-dev \
-            librsvg2-dev \
-            patchelf \
-            libssl-dev
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-          cache: "npm"
-          cache-dependency-path: apps/desktop/package-lock.json
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: ". -> target"
-
-      - name: Install frontend dependencies
-        working-directory: apps/desktop
-        run: npm ci
-
-      - name: Build and upload Tauri release bundles
-        uses: tauri-apps/tauri-action@v0
+      - name: Retrieve the tested installer from the exact commit
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" -w ci.yml --commit "$GITHUB_SHA" --status success --json databaseId --jq '.[0].databaseId // empty')
+          test -n "$id"
+          gh run download "$id" -R "$GITHUB_REPOSITORY" -n GrantGate-Windows-x64 -D candidate
+          cd candidate
+          sha256sum *-setup.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
         with:
-          projectPath: apps/desktop
-          tagName: ${{ github.ref_name }}
-          releaseName: "GrantGate ${{ github.ref_name }}"
-          releaseBody: "Download the GrantGate installer for your platform (Windows `.exe`/`.msi`, macOS `.dmg`, Linux `.AppImage`/`.deb`)."
-          releaseDraft: true
-          prerelease: false
-          args: ${{ matrix.args }}
+          name: Windows-release-candidate
+          path: candidate/
+          if-no-files-found: error

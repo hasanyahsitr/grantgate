@@ -17,9 +17,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::approval::{
     ApprovalNotification, ApprovalStatus, ConsumeApprovalParams, CreateApprovalRequest,
 };
-use crate::audit::{
-    AuditChannel, AuditDecision, AuditRecordInput, VerificationStatus,
-};
+use crate::audit::{AuditChannel, AuditDecision, AuditRecordInput, VerificationStatus};
 use crate::config::normalize_repo;
 use crate::policy::PolicyDecision;
 use crate::server::GatewayState;
@@ -274,7 +272,10 @@ async fn fetch_live_pr(
             .and_then(Value::as_str)
             .unwrap_or("")
             .to_string(),
-        changed_files: body.get("changed_files").and_then(Value::as_i64).unwrap_or(0),
+        changed_files: body
+            .get("changed_files")
+            .and_then(Value::as_i64)
+            .unwrap_or(0),
         additions: body.get("additions").and_then(Value::as_i64).unwrap_or(0),
         deletions: body.get("deletions").and_then(Value::as_i64).unwrap_or(0),
     })
@@ -674,7 +675,11 @@ async fn consume_and_execute_merge(
     merge_method: &str,
 ) -> Result<Value, (StatusCode, i64, &'static str, String)> {
     // Re-check session status right before execution.
-    if !state.sessions.is_session_active(&session.session_id).unwrap_or(false) {
+    if !state
+        .sessions
+        .is_session_active(&session.session_id)
+        .unwrap_or(false)
+    {
         let _ = state.audit.append(AuditRecordInput {
             agent_session_id: Some(session.session_id.clone()),
             agent_type: Some(session.agent_type.clone()),
@@ -705,15 +710,17 @@ async fn consume_and_execute_merge(
         }
     };
 
-    let consumed = match state.approvals.verify_and_consume_approval(ConsumeApprovalParams {
-        approval_id: approval_id.to_string(),
-        agent_session_id: session.session_id.clone(),
-        tool_name: "merge_pr".to_string(),
-        repo: repo.to_string(),
-        pr_number,
-        requested_head_sha,
-        live_head_sha,
-    }) {
+    let consumed = match state
+        .approvals
+        .verify_and_consume_approval(ConsumeApprovalParams {
+            approval_id: approval_id.to_string(),
+            agent_session_id: session.session_id.clone(),
+            tool_name: "merge_pr".to_string(),
+            repo: repo.to_string(),
+            pr_number,
+            requested_head_sha,
+            live_head_sha,
+        }) {
         Ok(rec) => rec,
         Err(err) => {
             let reason = err.reason_code();
@@ -748,9 +755,19 @@ async fn consume_and_execute_merge(
         }),
     )
     .await
-    .map_err(|e| (StatusCode::BAD_GATEWAY, JSONRPC_INTERNAL_ERROR, "upstream_error", e))?;
+    .map_err(|e| {
+        (
+            StatusCode::BAD_GATEWAY,
+            JSONRPC_INTERNAL_ERROR,
+            "upstream_error",
+            e,
+        )
+    })?;
 
-    let merged = upstream.get("merged").and_then(Value::as_bool).unwrap_or(false);
+    let merged = upstream
+        .get("merged")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
     let merge_commit_sha = upstream.get("sha").and_then(Value::as_str).unwrap_or("");
     let verified = status == StatusCode::OK && merged && !merge_commit_sha.is_empty();
 
@@ -885,7 +902,14 @@ async fn handle_merge_pr(
     let pr_meta = match fetch_live_pr(state, &repo, pr_number).await {
         Ok(m) => m,
         Err((st, msg)) => {
-            return jsonrpc_err(st, id, JSONRPC_INTERNAL_ERROR, &msg, "upstream_error", "error");
+            return jsonrpc_err(
+                st,
+                id,
+                JSONRPC_INTERNAL_ERROR,
+                &msg,
+                "upstream_error",
+                "error",
+            );
         }
     };
 
@@ -941,20 +965,22 @@ async fn handle_merge_pr(
         }
     }
 
-    let approval = match state.approvals.create_pending_approval(CreateApprovalRequest {
-        agent_session_id: session.session_id.clone(),
-        agent_type: session.agent_type.clone(),
-        tool_name: "merge_pr".to_string(),
-        repo: repo.clone(),
-        pr_number,
-        head_sha: pr_meta.head_sha.clone(),
-        target_branch: pr_meta.target_branch.clone(),
-        pr_title: pr_meta.title.clone(),
-        changed_files: pr_meta.changed_files,
-        additions: pr_meta.additions,
-        deletions: pr_meta.deletions,
-        ttl_seconds: None,
-    }) {
+    let approval = match state
+        .approvals
+        .create_pending_approval(CreateApprovalRequest {
+            agent_session_id: session.session_id.clone(),
+            agent_type: session.agent_type.clone(),
+            tool_name: "merge_pr".to_string(),
+            repo: repo.clone(),
+            pr_number,
+            head_sha: pr_meta.head_sha.clone(),
+            target_branch: pr_meta.target_branch.clone(),
+            pr_title: pr_meta.title.clone(),
+            changed_files: pr_meta.changed_files,
+            additions: pr_meta.additions,
+            deletions: pr_meta.deletions,
+            ttl_seconds: None,
+        }) {
         Ok(rec) => rec,
         Err(err) => {
             return jsonrpc_err(
@@ -1001,7 +1027,9 @@ async fn handle_merge_pr(
                     "message": format!("pending_approval:{approval_id}")
                 }
             });
-            let _ = tx.send(Ok(Event::default().data(initial.to_string()))).await;
+            let _ = tx
+                .send(Ok(Event::default().data(initial.to_string())))
+                .await;
 
             let decision_status = loop {
                 tokio::select! {
@@ -1077,7 +1105,9 @@ async fn handle_merge_pr(
                 })
             };
 
-            let _ = tx.send(Ok(Event::default().data(final_json.to_string()))).await;
+            let _ = tx
+                .send(Ok(Event::default().data(final_json.to_string())))
+                .await;
         });
 
         let stream = ReceiverStream::new(rx);
@@ -1198,6 +1228,16 @@ async fn handle_mcp(
         }
     };
 
+    let Ok((state, _)) = state.for_session(&session) else {
+        return jsonrpc_err(
+            StatusCode::FORBIDDEN,
+            id,
+            JSONRPC_FORBIDDEN,
+            "session scope unavailable",
+            "session_scope",
+            "deny",
+        );
+    };
     match req.method.as_str() {
         "initialize" => jsonrpc_ok(
             id,
@@ -1209,7 +1249,22 @@ async fn handle_mcp(
         ),
         "notifications/initialized" => StatusCode::ACCEPTED.into_response(),
         "ping" => jsonrpc_ok(id, json!({})),
-        "tools/list" => jsonrpc_ok(id, tool_definitions()),
+        "tools/list" => {
+            let mut definitions = tool_definitions();
+            if let Some(tools) = definitions["tools"].as_array_mut() {
+                tools.retain(|t| {
+                    t["name"].as_str().is_some_and(|name| {
+                        state
+                            .config
+                            .mcp_policy
+                            .allowed_tools
+                            .iter()
+                            .any(|v| v == name)
+                    })
+                });
+            }
+            jsonrpc_ok(id, definitions)
+        }
         "tools/call" => {
             let Some(tool_name) = req.params.get("name").and_then(Value::as_str) else {
                 return jsonrpc_err(
@@ -1221,11 +1276,12 @@ async fn handle_mcp(
                     "deny",
                 );
             };
-            let args = req.params.get("arguments").cloned().unwrap_or_else(|| json!({}));
-            let progress_token = req
+            let args = req
                 .params
-                .pointer("/_meta/progressToken")
-                .cloned();
+                .get("arguments")
+                .cloned()
+                .unwrap_or_else(|| json!({}));
+            let progress_token = req.params.pointer("/_meta/progressToken").cloned();
 
             // First check the narrow 4-tool allowlist (repo check is done inside each tool
             // so `merge_pr` replay with wrong repo still records `approval_binding_mismatch`).

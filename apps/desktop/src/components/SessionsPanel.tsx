@@ -4,11 +4,16 @@ import type { SessionSummary } from "../types";
 
 interface Props {
   onMutated: () => void;
+  repo: string;
+  refresh: number;
+  visible: boolean;
 }
 
-export function SessionsPanel({ onMutated }: Props) {
+export function SessionsPanel({ onMutated, repo, refresh, visible }: Props) {
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
-  const [agentType, setAgentType] = useState<"codex" | "claude-code" | "antigravity">("codex");
+  const [agentType, setAgentType] = useState<
+    "codex" | "claude-code" | "antigravity"
+  >("codex");
   const [displayName, setDisplayName] = useState("");
   const [oneTimeToken, setOneTimeToken] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -27,7 +32,11 @@ export function SessionsPanel({ onMutated }: Props) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    if (visible) {
+      const t = setInterval(() => void load(), 4000);
+      return () => clearInterval(t);
+    }
+  }, [load, refresh, visible]);
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
@@ -35,7 +44,7 @@ export function SessionsPanel({ onMutated }: Props) {
     setError(null);
     setCopied(false);
     try {
-      const created = await ipc.createSession(agentType, displayName);
+      const created = await ipc.createSession(agentType, displayName, repo);
       setOneTimeToken(created.one_time_token);
       setDisplayName("");
       await load();
@@ -64,24 +73,33 @@ export function SessionsPanel({ onMutated }: Props) {
       await navigator.clipboard.writeText(oneTimeToken);
       setCopied(true);
     } catch {
-      setError("Could not copy to clipboard; select and copy the token manually.");
+      setError(
+        "Could not copy to clipboard; select and copy the token manually.",
+      );
     }
   };
 
   return (
     <section className="panel">
       <div className="panel-header">
-        <h2>Agent Sessions</h2>
+        <h1>Agent sessions</h1>
         <span className="pill">
           {sessions.filter((s) => s.status === "active").length} active
         </span>
       </div>
 
+      <p className="muted">
+        Manual credentials for {repo}. History includes all repositories.
+      </p>
       <form className="inline-form" onSubmit={(e) => void handleCreate(e)}>
         <select
           aria-label="Agent type"
           value={agentType}
-          onChange={(e) => setAgentType(e.target.value as "codex" | "claude-code" | "antigravity")}
+          onChange={(e) =>
+            setAgentType(
+              e.target.value as "codex" | "claude-code" | "antigravity",
+            )
+          }
         >
           <option value="codex">codex</option>
           <option value="claude-code">claude-code</option>
@@ -89,26 +107,39 @@ export function SessionsPanel({ onMutated }: Props) {
         </select>
         <input
           type="text"
+          aria-label="Session name"
           placeholder="Session name (optional)"
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
         />
-        <button type="submit" className="btn btn-primary" disabled={busy}>
-          Create Session
+        <button
+          type="submit"
+          className="btn btn-primary"
+          disabled={busy || !!oneTimeToken || !repo}
+        >
+          Create session
         </button>
       </form>
 
-      {error && <div className="error-box">{error}</div>}
+      {error && (
+        <div role="alert" className="error-box">
+          {error}
+        </div>
+      )}
 
       {oneTimeToken && (
-        <div className="token-box">
+        <div role="status" className="token-box">
           <div className="token-box-header">
             <strong>One-time session token</strong>
             <span>Shown once — cannot be viewed again after closing.</span>
           </div>
           <code className="token-value">{oneTimeToken}</code>
           <div className="button-row">
-            <button type="button" className="btn btn-primary" onClick={() => void handleCopy()}>
+            <button
+              type="button"
+              className="btn btn-primary"
+              onClick={() => void handleCopy()}
+            >
               {copied ? "Copied" : "Copy"}
             </button>
             <button

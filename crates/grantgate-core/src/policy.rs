@@ -15,9 +15,16 @@ pub struct RefUpdate {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PolicyDecision {
-    Allow { reason: &'static str },
-    RequireApproval { reason: &'static str },
-    Deny { reason: &'static str, detail: String },
+    Allow {
+        reason: &'static str,
+    },
+    RequireApproval {
+        reason: &'static str,
+    },
+    Deny {
+        reason: &'static str,
+        detail: String,
+    },
 }
 
 #[derive(Clone)]
@@ -51,7 +58,9 @@ impl PolicyEngine {
     }
 
     pub fn is_allowed_pr_base(&self, base_branch: &str) -> bool {
-        let trimmed = base_branch.strip_prefix("refs/heads/").unwrap_or(base_branch);
+        let trimmed = base_branch
+            .strip_prefix("refs/heads/")
+            .unwrap_or(base_branch);
         self.allowed_pr_base_branches.iter().any(|b| b == trimmed)
     }
 
@@ -73,24 +82,20 @@ impl PolicyEngine {
     }
 
     fn is_valid_branch_name(branch: &str) -> bool {
-        if branch.is_empty()
+        !(branch.is_empty()
             || branch.starts_with('/')
             || branch.ends_with('/')
             || branch.contains("..")
             || branch.contains('\\')
             || branch.contains("//")
-            || branch.bytes().any(|b| b <= 0x20 || b == 0x7f)
-        {
-            return false;
-        }
-        true
+            || branch.bytes().any(|b| b <= 0x20 || b == 0x7f))
     }
 
     fn matches_allowed_prefix(&self, full_ref: &str) -> bool {
         self.allowed_branch_prefixes.iter().any(|prefix| {
             full_ref
                 .strip_prefix(prefix)
-                .is_some_and(|suffix| Self::is_valid_branch_name(suffix))
+                .is_some_and(Self::is_valid_branch_name)
         })
     }
 
@@ -132,7 +137,10 @@ impl PolicyEngine {
                 }
                 return PolicyDecision::Deny {
                     reason: "protected_ref_push",
-                    detail: format!("direct push to protected ref '{}' is forbidden", update.refname),
+                    detail: format!(
+                        "direct push to protected ref '{}' is forbidden",
+                        update.refname
+                    ),
                 };
             }
             if is_delete && !self.allow_branch_delete {
@@ -144,7 +152,10 @@ impl PolicyEngine {
             if !self.matches_allowed_prefix(&update.refname) {
                 return PolicyDecision::Deny {
                     reason: "ref_not_allowed",
-                    detail: format!("ref '{}' is outside allowed branch prefixes", update.refname),
+                    detail: format!(
+                        "ref '{}' is outside allowed branch prefixes",
+                        update.refname
+                    ),
                 };
             }
         }
@@ -188,7 +199,8 @@ impl PolicyEngine {
         }
         let head_branch = head.strip_prefix("refs/heads/").unwrap_or(head);
         let head_ref = format!("refs/heads/{head_branch}");
-        if self.protected_refs.iter().any(|p| p == &head_ref) || !self.matches_allowed_prefix(&head_ref)
+        if self.protected_refs.iter().any(|p| p == &head_ref)
+            || !self.matches_allowed_prefix(&head_ref)
         {
             return PolicyDecision::Deny {
                 reason: "pr_head_not_allowed",
@@ -220,11 +232,7 @@ impl PolicyEngine {
                 return deny;
             }
         }
-        if self
-            .approval_required_tools
-            .iter()
-            .any(|t| t == tool_name)
-        {
+        if self.approval_required_tools.iter().any(|t| t == tool_name) {
             return PolicyDecision::RequireApproval {
                 reason: "human_approval_required",
             };

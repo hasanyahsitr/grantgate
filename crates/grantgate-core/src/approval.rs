@@ -198,8 +198,7 @@ pub fn compute_ticket_mac(
         binding.head_sha,
         binding.expires_at
     );
-    let mut mac =
-        HmacSha256::new_from_slice(key).map_err(|_| ApprovalError::InvalidMac)?;
+    let mut mac = HmacSha256::new_from_slice(key).map_err(|_| ApprovalError::InvalidMac)?;
     mac.update(canonical.as_bytes());
     Ok(hex::encode(mac.finalize().into_bytes()))
 }
@@ -271,8 +270,8 @@ impl ApprovalService {
         &self,
         req: CreateApprovalRequest,
     ) -> Result<ApprovalRecord, ApprovalError> {
-        let repo = normalize_repo(&req.repo)
-            .map_err(|e| ApprovalError::InvalidRepo(e.to_string()))?;
+        let repo =
+            normalize_repo(&req.repo).map_err(|e| ApprovalError::InvalidRepo(e.to_string()))?;
         let approval_id = Uuid::new_v4().to_string();
         let mut nonce_bytes = [0u8; 32];
         OsRng.fill_bytes(&mut nonce_bytes);
@@ -404,7 +403,9 @@ impl ApprovalService {
                     );
                     ApprovalError::Expired
                 }
-                _ => ApprovalError::BindingMismatch("approval cannot transition from current state".into()),
+                _ => ApprovalError::BindingMismatch(
+                    "approval cannot transition from current state".into(),
+                ),
             });
         }
 
@@ -476,7 +477,9 @@ impl ApprovalService {
         }
 
         if stored.agent_session_id != params_in.agent_session_id {
-            return Err(ApprovalError::BindingMismatch("agent_session_id mismatch".into()));
+            return Err(ApprovalError::BindingMismatch(
+                "agent_session_id mismatch".into(),
+            ));
         }
         if stored.tool_name != params_in.tool_name {
             return Err(ApprovalError::BindingMismatch("tool_name mismatch".into()));

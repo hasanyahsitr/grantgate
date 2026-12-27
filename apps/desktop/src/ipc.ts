@@ -24,8 +24,35 @@ export const ipc = {
   decideApproval: (approvalId: string, approve: boolean) =>
     invoke<ApprovalCard>("decide_approval", { approvalId, approve }),
   listSessions: () => invoke<SessionSummary[]>("list_sessions"),
-  createSession: (agentType: string, displayName: string) =>
-    invoke<CreatedSession>("create_session", { agentType, displayName }),
+  repositories: () => invoke<string[]>("repositories"),
+  changeRepo: (repo: string, add: boolean) =>
+    invoke<string[]>("change_repository", { repo, add }),
+  discover: () =>
+    invoke<{
+      installed: string[];
+      allowed: string[];
+      docker: { Ok?: string; Err?: string };
+      auth_file: boolean;
+      image_id: string | null;
+    }>("discover_agents"),
+  launch: (
+    agent: string,
+    repo: string,
+    isolated: boolean,
+    readOnly: boolean,
+    task: string,
+    imageId?: string | null,
+  ) =>
+    invoke<{
+      session_id: string;
+      repo: string;
+      verified_reads: number;
+      git_requests: number;
+      outcome: string;
+      result: string;
+    }>("launch_agent", { agent, repo, isolated, readOnly, task, imageId }),
+  createSession: (agentType: string, displayName: string, repo: string) =>
+    invoke<CreatedSession>("create_session", { agentType, displayName, repo }),
   revokeSession: (sessionId: string) =>
     invoke<boolean>("revoke_session", { sessionId }),
   listAuditEvents: (limit = 100) =>
@@ -44,9 +71,9 @@ export const ipc = {
   onApprovalUpdated: (handler: () => void): Promise<UnlistenFn> =>
     listen("grantgate://approval-updated", () => handler()),
   onSetupUpdated: (
-    handler: (ev: SetupUpdatedEvent) => void
+    handler: (ev: SetupUpdatedEvent) => void,
   ): Promise<UnlistenFn> =>
     listen<SetupUpdatedEvent>("grantgate://setup-updated", (event) =>
-      handler(event.payload)
+      handler(event.payload),
     ),
 };

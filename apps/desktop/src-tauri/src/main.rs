@@ -2,5 +2,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    grantgate_desktop_lib::run();
+    if !grantgate_core::bridge::desktop_bridge() {
+        grantgate_desktop_lib::run();
+    }
 }

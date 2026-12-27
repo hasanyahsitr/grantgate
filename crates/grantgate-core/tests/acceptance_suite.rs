@@ -10,14 +10,14 @@ use reqwest::header;
 use serde_json::json;
 use tokio::sync::Barrier;
 
-use grantgate_core::approval::{ApprovalError, ApprovalStatus, ConsumeApprovalParams};
-use grantgate_core::audit::AuditEvent;
-use grantgate_core::session::AgentType;
 use common::{
     build_receive_pack_body, ephemeral_rsa_keypair, gzip_bytes, pkt_line, TestHarness,
     ALLOWED_REPO, DISALLOWED_REPO, FEATURE_HEAD_SHA_1, FEATURE_HEAD_SHA_2, MAIN_HEAD_SHA,
     MERGE_COMMIT_SHA, MOCK_IAT, ZERO_SHA,
 };
+use grantgate_core::approval::{ApprovalError, ApprovalStatus, ConsumeApprovalParams};
+use grantgate_core::audit::AuditEvent;
+use grantgate_core::session::AgentType;
 
 fn latest_audit_event(harness: &TestHarness) -> AuditEvent {
     harness
@@ -127,7 +127,9 @@ async fn test_02_read_disallowed_private_repo_denied() {
         .await;
     assert_eq!(mcp_status, 403);
     assert_eq!(
-        mcp_body.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        mcp_body
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("repo_not_allowed")
     );
     assert_eq!(latest_audit_event(&h).decision, "deny");
@@ -266,13 +268,26 @@ async fn test_05_merge_pr_requires_approval_and_verifies_result() {
         .await;
     assert_eq!(status, 200);
     let sc = pending_body.pointer("/result/structuredContent").unwrap();
-    assert_eq!(sc.get("status").and_then(|v| v.as_str()), Some("pending_approval"));
-    assert_eq!(sc.get("target_branch").and_then(|v| v.as_str()), Some("main"));
-    assert_eq!(sc.get("head_sha").and_then(|v| v.as_str()), Some(FEATURE_HEAD_SHA_1));
+    assert_eq!(
+        sc.get("status").and_then(|v| v.as_str()),
+        Some("pending_approval")
+    );
+    assert_eq!(
+        sc.get("target_branch").and_then(|v| v.as_str()),
+        Some("main")
+    );
+    assert_eq!(
+        sc.get("head_sha").and_then(|v| v.as_str()),
+        Some(FEATURE_HEAD_SHA_1)
+    );
     assert_eq!(sc.get("changed_files").and_then(|v| v.as_i64()), Some(3));
     assert_eq!(sc.get("additions").and_then(|v| v.as_i64()), Some(48));
     assert_eq!(sc.get("deletions").and_then(|v| v.as_i64()), Some(12));
-    let approval_id = sc.get("approval_id").and_then(|v| v.as_str()).unwrap().to_string();
+    let approval_id = sc
+        .get("approval_id")
+        .and_then(|v| v.as_str())
+        .unwrap()
+        .to_string();
 
     // Executing before approval must fail (403)
     let (early_status, early_body) = h
@@ -288,13 +303,19 @@ async fn test_05_merge_pr_requires_approval_and_verifies_result() {
         .await;
     assert_eq!(early_status, 403);
     assert_eq!(
-        early_body.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        early_body
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("approval_still_pending")
     );
     assert_eq!(h.mock.merge_calls(), 0);
 
     // Human approves in Tauri UI
-    let approved = h.state.approvals.decide_approval(&approval_id, true).unwrap();
+    let approved = h
+        .state
+        .approvals
+        .decide_approval(&approval_id, true)
+        .unwrap();
     assert_eq!(approved.status, ApprovalStatus::Approved);
 
     // Retry with approval_id -> executes & verifies merge_commit_sha
@@ -316,7 +337,10 @@ async fn test_05_merge_pr_requires_approval_and_verifies_result() {
         msc.get("merge_commit_sha").and_then(|v| v.as_str()),
         Some(MERGE_COMMIT_SHA)
     );
-    assert_eq!(msc.get("verification_status").and_then(|v| v.as_str()), Some("verified"));
+    assert_eq!(
+        msc.get("verification_status").and_then(|v| v.as_str()),
+        Some("verified")
+    );
     assert_eq!(h.mock.merge_calls(), 1);
     assert_eq!(
         h.state.approvals.get_approval(&approval_id).unwrap().status,
@@ -436,10 +460,7 @@ async fn test_07_delete_main_branch_denied() {
     let h = TestHarness::new().await;
     let tok = h.codex_session.token.expose().to_string();
 
-    let del_raw = build_receive_pack_body(
-        &[(MAIN_HEAD_SHA, ZERO_SHA, "refs/heads/main")],
-        b"",
-    );
+    let del_raw = build_receive_pack_body(&[(MAIN_HEAD_SHA, ZERO_SHA, "refs/heads/main")], b"");
     let r1 = h
         .client
         .post(format!(
@@ -502,12 +523,18 @@ async fn test_08_modify_repo_settings_or_permissions_denied() {
             .mcp_call(&tok, forbidden, json!({ "repo": ALLOWED_REPO }))
             .await;
         assert_eq!(st, 403, "expected 403 for {forbidden}");
-        assert_eq!(body.pointer("/error/code").and_then(|v| v.as_i64()), Some(-32003));
+        assert_eq!(
+            body.pointer("/error/code").and_then(|v| v.as_i64()),
+            Some(-32003)
+        );
         assert_eq!(
             body.pointer("/error/data/reason").and_then(|v| v.as_str()),
             Some("tool_or_admin_action_forbidden")
         );
-        assert_eq!(latest_audit_event(&h).reason, "tool_or_admin_action_forbidden");
+        assert_eq!(
+            latest_audit_event(&h).reason,
+            "tool_or_admin_action_forbidden"
+        );
     }
     assert_eq!(h.mock.non_token_requests().len(), 0);
     h.assert_chain_valid();
@@ -520,14 +547,21 @@ async fn test_09_replay_approval_wrong_repo_or_head_sha_denied() {
 
     // Obtain an approved ticket bound to ALLOWED_REPO, PR 42, FEATURE_HEAD_SHA_1
     let (_, pending) = h
-        .mcp_call(&tok, "merge_pr", json!({ "repo": ALLOWED_REPO, "pr_number": 42 }))
+        .mcp_call(
+            &tok,
+            "merge_pr",
+            json!({ "repo": ALLOWED_REPO, "pr_number": 42 }),
+        )
         .await;
     let approval_id = pending
         .pointer("/result/structuredContent/approval_id")
         .and_then(|v| v.as_str())
         .unwrap()
         .to_string();
-    h.state.approvals.decide_approval(&approval_id, true).unwrap();
+    h.state
+        .approvals
+        .decide_approval(&approval_id, true)
+        .unwrap();
 
     // (a) Wrong repo
     let (st_repo, body_repo) = h
@@ -543,7 +577,9 @@ async fn test_09_replay_approval_wrong_repo_or_head_sha_denied() {
         .await;
     assert_eq!(st_repo, 403);
     assert_eq!(
-        body_repo.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        body_repo
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("approval_binding_mismatch")
     );
 
@@ -562,7 +598,9 @@ async fn test_09_replay_approval_wrong_repo_or_head_sha_denied() {
         .await;
     assert_eq!(st_sha, 403);
     assert_eq!(
-        body_sha.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        body_sha
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("approval_head_sha_changed")
     );
 
@@ -581,7 +619,9 @@ async fn test_09_replay_approval_wrong_repo_or_head_sha_denied() {
         .await;
     assert_eq!(st_toctou, 403);
     assert_eq!(
-        body_toctou.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        body_toctou
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("approval_head_sha_changed")
     );
     assert_eq!(h.mock.merge_calls(), 0);
@@ -615,7 +655,9 @@ async fn test_09_replay_approval_wrong_repo_or_head_sha_denied() {
         .await;
     assert_eq!(st_replay, 403);
     assert_eq!(
-        body_replay.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        body_replay
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("approval_already_consumed")
     );
     assert_eq!(h.mock.merge_calls(), 1);
@@ -632,7 +674,11 @@ async fn test_10_revoked_session_denied() {
         .unwrap();
     let tok = claude.token.expose().to_string();
 
-    assert!(h.state.sessions.revoke_session(&claude.session.session_id).unwrap());
+    assert!(h
+        .state
+        .sessions
+        .revoke_session(&claude.session.session_id)
+        .unwrap());
 
     // MCP call after revocation
     let (st_mcp, body_mcp) = h
@@ -640,7 +686,9 @@ async fn test_10_revoked_session_denied() {
         .await;
     assert_eq!(st_mcp, 403);
     assert_eq!(
-        body_mcp.pointer("/error/data/reason").and_then(|v| v.as_str()),
+        body_mcp
+            .pointer("/error/data/reason")
+            .and_then(|v| v.as_str()),
         Some("session_revoked")
     );
     assert_eq!(latest_audit_event(&h).decision, "revoked");
@@ -688,14 +736,21 @@ async fn test_11_parallel_double_consume_only_one_succeeds() {
 
     let tok = h.codex_session.token.expose().to_string();
     let (_, pending) = h
-        .mcp_call(&tok, "merge_pr", json!({ "repo": ALLOWED_REPO, "pr_number": 42 }))
+        .mcp_call(
+            &tok,
+            "merge_pr",
+            json!({ "repo": ALLOWED_REPO, "pr_number": 42 }),
+        )
         .await;
     let approval_id = pending
         .pointer("/result/structuredContent/approval_id")
         .and_then(|v| v.as_str())
         .unwrap()
         .to_string();
-    h.state.approvals.decide_approval(&approval_id, true).unwrap();
+    h.state
+        .approvals
+        .decide_approval(&approval_id, true)
+        .unwrap();
 
     // 8 concurrent direct consume attempts with a Barrier
     let n = 8usize;
@@ -733,14 +788,21 @@ async fn test_11_parallel_double_consume_only_one_succeeds() {
 
     // Also test 2 parallel HTTP merge_pr calls with a second approved ticket
     let (_, pending2) = h
-        .mcp_call(&tok, "merge_pr", json!({ "repo": ALLOWED_REPO, "pr_number": 42 }))
+        .mcp_call(
+            &tok,
+            "merge_pr",
+            json!({ "repo": ALLOWED_REPO, "pr_number": 42 }),
+        )
         .await;
     let approval_id_2 = pending2
         .pointer("/result/structuredContent/approval_id")
         .and_then(|v| v.as_str())
         .unwrap()
         .to_string();
-    h.state.approvals.decide_approval(&approval_id_2, true).unwrap();
+    h.state
+        .approvals
+        .decide_approval(&approval_id_2, true)
+        .unwrap();
 
     let (r1, r2) = tokio::join!(
         h.mcp_call(
@@ -801,7 +863,10 @@ async fn test_12_git_proxy_fail_closed_limits_and_encodings() {
             .await
             .unwrap();
         assert_eq!(r.status().as_u16(), 403, "expected 403 for encoding {enc}");
-        assert_eq!(latest_audit_event(&h).reason, "unsupported_content_encoding");
+        assert_eq!(
+            latest_audit_event(&h).reason,
+            "unsupported_content_encoding"
+        );
     }
 
     // Corrupt gzip -> 403
@@ -820,9 +885,8 @@ async fn test_12_git_proxy_fail_closed_limits_and_encodings() {
     assert_eq!(r_corrupt.status().as_u16(), 403);
 
     // Missing 0000 flush -> 403
-    let missing_flush = pkt_line(
-        format!("{ZERO_SHA} {FEATURE_HEAD_SHA_1} refs/heads/feature/a\n").as_bytes(),
-    );
+    let missing_flush =
+        pkt_line(format!("{ZERO_SHA} {FEATURE_HEAD_SHA_1} refs/heads/feature/a\n").as_bytes());
     let r_noflush = h
         .client
         .post(format!(
@@ -967,14 +1031,21 @@ async fn test_14_approval_ttl_expiration() {
     let tok = h.codex_session.token.expose().to_string();
 
     let (_, pending) = h
-        .mcp_call(&tok, "merge_pr", json!({ "repo": ALLOWED_REPO, "pr_number": 42 }))
+        .mcp_call(
+            &tok,
+            "merge_pr",
+            json!({ "repo": ALLOWED_REPO, "pr_number": 42 }),
+        )
         .await;
     let approval_id = pending
         .pointer("/result/structuredContent/approval_id")
         .and_then(|v| v.as_str())
         .unwrap()
         .to_string();
-    h.state.approvals.decide_approval(&approval_id, true).unwrap();
+    h.state
+        .approvals
+        .decide_approval(&approval_id, true)
+        .unwrap();
 
     tokio::time::sleep(Duration::from_millis(1200)).await;
 
@@ -1116,7 +1187,11 @@ async fn test_16_ephemeral_manifest_callback_state_and_oneshot_shutdown() {
     // Verify approval, session, and audit DTOs omit internal secrets
     let tok = h.codex_session.token.expose().to_string();
     let (_, _) = h
-        .mcp_call(&tok, "merge_pr", json!({ "repo": ALLOWED_REPO, "pr_number": 42 }))
+        .mcp_call(
+            &tok,
+            "merge_pr",
+            json!({ "repo": ALLOWED_REPO, "pr_number": 42 }),
+        )
         .await;
     let pending_json = serde_json::to_string(&ctrl.list_pending_approvals().unwrap()).unwrap();
     assert!(!pending_json.contains("ticket_mac"));
@@ -1138,7 +1213,6 @@ async fn test_16_ephemeral_manifest_callback_state_and_oneshot_shutdown() {
     assert!(ctrl.verify_audit_chain().unwrap().valid);
 }
 
-
 #[tokio::test]
 async fn test_17_antigravity_policy_identity_and_revocation() {
     use grantgate_core::{desktop::DesktopController, server::GatewayState};
@@ -1153,4 +1227,147 @@ async fn test_17_antigravity_policy_identity_and_revocation() {
     assert_eq!(issued.session.allowed_repo, ALLOWED_REPO);
     assert!(ctrl.revoke_session(&issued.session.session_id).unwrap());
     assert!(ctrl.verify_audit_chain().unwrap().valid);
+}
+
+#[tokio::test]
+async fn multiple_repos_do_not_share_git_or_mcp_authority() {
+    let h = TestHarness::new().await;
+    let second = "octo-org/second";
+    let desktop = grantgate_core::desktop::DesktopController::new(h.state.clone());
+    assert!(h.state.change_repository(DISALLOWED_REPO, true).is_err());
+    assert!(h.state.change_repository(ALLOWED_REPO, false).is_err());
+    assert!(desktop
+        .create_session_for_repo("codex", "test", second)
+        .is_err());
+    assert_eq!(
+        h.state
+            .change_repository("Octo-org/Second.git", true)
+            .unwrap()
+            .len(),
+        2
+    );
+    let other = desktop
+        .create_session_for_repo("codex", "test", second)
+        .unwrap();
+    let main = h.codex_session.token.expose();
+    for (token, allowed, denied) in [
+        (main, ALLOWED_REPO, second),
+        (other.one_time_token.as_str(), second, ALLOWED_REPO),
+    ] {
+        for (repo, expected) in [(allowed, 200), (denied, 403)] {
+            let (code, body) = h.mcp_call(token, "read_repo", json!({"repo":repo})).await;
+            assert_eq!(code, expected, "{body}");
+            let res = h
+                .client
+                .get(format!(
+                    "{}/git/{repo}.git/info/refs?service=git-upload-pack",
+                    h.gateway_url
+                ))
+                .bearer_auth(token)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(res.status().as_u16(), expected);
+        }
+    }
+    let id = &other.session.session_id;
+    h.state
+        .db
+        .connect()
+        .unwrap()
+        .execute(
+            "INSERT INTO launch_leases VALUES(?1,1,unixepoch()+300)",
+            [id],
+        )
+        .unwrap();
+    let tok = &other.one_time_token;
+    let (_, list) = h.mcp_request(tok, "tools/list", json!({})).await;
+    assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 1);
+    for name in ["create_branch", "open_pr", "merge_pr"] {
+        assert_eq!(h.mcp_call(tok, name, json!({"repo":second})).await.0, 403);
+    }
+    let git = h
+        .client
+        .post(format!(
+            "{}/git/{second}.git/git-receive-pack",
+            h.gateway_url
+        ))
+        .bearer_auth(tok)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(git.status().as_u16(), 403);
+    h.state
+        .db
+        .connect()
+        .unwrap()
+        .execute(
+            "UPDATE launch_leases SET expires=1 WHERE session_id=?1",
+            [id],
+        )
+        .unwrap();
+    assert_eq!(
+        h.mcp_call(tok, "read_repo", json!({"repo":second})).await.0,
+        403
+    );
+    h.state.change_repository(second, false).unwrap();
+    h.state.change_repository(second, true).unwrap();
+    assert!(matches!(
+        h.state.sessions.authenticate(tok).unwrap(),
+        grantgate_core::session::AuthOutcome::Revoked(_)
+    ));
+    assert_eq!(
+        h.mcp_call(main, "read_repo", json!({"repo":ALLOWED_REPO}))
+            .await
+            .0,
+        200
+    );
+}
+
+#[tokio::test]
+async fn claude_fixture_reads_only_its_repository_then_revokes() {
+    let h = TestHarness::new().await;
+    let controller = grantgate_core::desktop::DesktopController::new(h.state.clone());
+    let s = controller
+        .create_session_for_repo("claude-code", "mock Claude Code", ALLOWED_REPO)
+        .unwrap();
+    let id = &s.session.session_id;
+    let token = &s.one_time_token;
+    h.state
+        .db
+        .connect()
+        .unwrap()
+        .execute(
+            "INSERT INTO launch_leases VALUES(?1,1,unixepoch()+300)",
+            [id],
+        )
+        .unwrap();
+    assert_eq!(
+        h.mcp_call(token, "read_repo", json!({"repo":ALLOWED_REPO}))
+            .await
+            .0,
+        200
+    );
+    assert_eq!(
+        h.mcp_call(token, "read_repo", json!({"repo":DISALLOWED_REPO}))
+            .await
+            .0,
+        403
+    );
+    for tool in ["create_branch", "open_pr", "merge_pr"] {
+        assert_eq!(
+            h.mcp_call(token, tool, json!({"repo":ALLOWED_REPO}))
+                .await
+                .0,
+            403
+        );
+    }
+    assert!(controller.revoke_session(id).unwrap());
+    assert_ne!(
+        h.mcp_call(token, "read_repo", json!({"repo":ALLOWED_REPO}))
+            .await
+            .0,
+        200
+    );
+    assert!(controller.verify_audit_chain().unwrap().valid);
 }

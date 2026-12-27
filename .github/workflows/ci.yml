@@ -1,53 +1,94 @@
 name: CI
-
 on:
   push:
-    branches: ["main"]
+    branches: [main]
   pull_request:
-
+  workflow_dispatch:
+permissions:
+  contents: read
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
-
 jobs:
-  rust-tests:
-    name: Rust Core Tests
+  core:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: sudo apt-get update -qq && sudo apt-get install -y libdbus-1-dev gnome-keyring dbus-x11
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - name: Check native Linux persistence in an ephemeral login
+        run: |
+          dbus-run-session -- bash -euc '
+            printf "fixture" | gnome-keyring-daemon --unlock --components=secrets
+            cargo test -p grantgate-core --locked --lib native_roundtrip_separate_entries -- --ignored
+          '
+  macos-credentials:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - name: Run cargo test
-        run: cargo test
-
-  desktop-frontend:
-    name: Desktop UI Typecheck & Build
+      - run: cargo test -p grantgate-core --locked --lib native_roundtrip_separate_entries -- --ignored
+  desktop:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
-          cache-dependency-path: apps/desktop/package-lock.json
-      - name: Install dependencies
-        run: npm ci
-      - name: TypeScript typecheck
-        run: npx tsc --noEmit
-      - name: Vite production build
-        run: npm run build
-
-  scripts-and-configs:
-    name: Shell & Config Validation
+      - run: npm ci && npm run build
+        working-directory: apps/desktop
+      - name: Exercise the agent picker with mock IPC
+        run: |
+          npm install --prefix "$RUNNER_TEMP/ui" --no-audit --no-fund playwright@1.56.1
+          NODE_PATH="$RUNNER_TEMP/ui/node_modules" CHROME_BIN="$(command -v google-chrome)" node scripts/desktop-smoke.cjs
+  sandbox:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate shell scripts
-        run: bash -n docker/sandbox/entrypoint.sh docker/sandbox/check-isolation.sh scripts/demo_walkthrough.sh
-      - name: Validate TOML and JSON configs
-        run: |
+        with:
+          persist-credentials: false
+      - run: |
+          for script in docker/sandbox/*.sh scripts/*.sh; do bash -n "$script"; done
+          python3 -B -m unittest discover -s docker/sandbox -v
           python3 -c 'import tomllib; tomllib.load(open("examples/codex-mcp.toml","rb")); tomllib.load(open("policy.example.toml","rb"))'
           jq empty examples/claude-code-mcp.json apps/desktop/package.json apps/desktop/src-tauri/tauri.conf.json apps/desktop/src-tauri/capabilities/default.json
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: npm ci
+        working-directory: apps/desktop
+      - name: Package Windows x64
+        working-directory: apps/desktop
+        run: npm run tauri -- build --bundles nsis
+      - name: Check the Windows package in an empty profile
+        run: python scripts/windows_install_test.py
+      - name: Test Windows Credential Manager in a disposable account
+        run: cargo test --locked -p grantgate-core --lib native_roundtrip_separate_entries -- --ignored
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GrantGate-Windows-x64
+          path: target/release/bundle/nsis/*-setup.exe
+          if-no-files-found: error
+          retention-days: 7

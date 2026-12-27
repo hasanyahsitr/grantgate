@@ -10,7 +10,7 @@ use std::process::ExitCode;
 
 use grantgate_core::config::PolicyConfig;
 use grantgate_core::server::{build_router, GatewayState};
-use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
+
 use tokio::net::TcpListener;
 
 fn parse_flag_value(args: &[String], flag: &str) -> Option<String> {
@@ -20,8 +20,8 @@ fn parse_flag_value(args: &[String], flag: &str) -> Option<String> {
 }
 
 async fn cmd_serve(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    let config_path = parse_flag_value(args, "--config")
-        .unwrap_or_else(|| "policy.example.toml".to_string());
+    let config_path =
+        parse_flag_value(args, "--config").unwrap_or_else(|| "policy.example.toml".to_string());
     let config = PolicyConfig::from_file(&config_path)?;
     let bind_addr = format!("{}:{}", config.server.bind_addr, config.server.port);
     let state = GatewayState::from_config(config)?;
@@ -33,8 +33,8 @@ async fn cmd_serve(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 async fn cmd_verify_audit(args: &[String]) -> Result<ExitCode, Box<dyn std::error::Error>> {
-    let config_path = parse_flag_value(args, "--config")
-        .unwrap_or_else(|| "policy.example.toml".to_string());
+    let config_path =
+        parse_flag_value(args, "--config").unwrap_or_else(|| "policy.example.toml".to_string());
     let config = PolicyConfig::from_file(&config_path)?;
     let state = GatewayState::from_config(config)?;
     let result = state.audit.verify_chain()?;
@@ -47,47 +47,9 @@ async fn cmd_verify_audit(args: &[String]) -> Result<ExitCode, Box<dyn std::erro
 }
 
 async fn cmd_mcp_bridge(args: &[String]) -> Result<(), Box<dyn std::error::Error>> {
-    let url = parse_flag_value(args, "--url")
-        .unwrap_or_else(|| "http://127.0.0.1:18420/mcp".to_string());
-    let token = env::var("GRANTGATE_SESSION_TOKEN")
-        .map_err(|_| "GRANTGATE_SESSION_TOKEN environment variable is required")?;
-
-    let client = reqwest::Client::new();
-    let stdin = BufReader::new(tokio::io::stdin());
-    let mut lines = stdin.lines();
-    let mut stdout = tokio::io::stdout();
-
-    while let Some(line) = lines.next_line().await? {
-        let trimmed = line.trim();
-        if trimmed.is_empty() {
-            continue;
-        }
-        let resp = client
-            .post(&url)
-            .bearer_auth(&token)
-            .header("Content-Type", "application/json")
-            .body(trimmed.to_string())
-            .send()
-            .await?;
-
-        let status = resp.status();
-        let body = resp.text().await?;
-        if !body.trim().is_empty() {
-            stdout.write_all(body.trim().as_bytes()).await?;
-            stdout.write_all(b"\n").await?;
-            stdout.flush().await?;
-        } else if status.is_client_error() || status.is_server_error() {
-            let err_json = serde_json::json!({
-                "jsonrpc": "2.0",
-                "id": null,
-                "error": { "code": -32000, "message": format!("gateway HTTP {}", status.as_u16()) }
-            });
-            stdout.write_all(err_json.to_string().as_bytes()).await?;
-            stdout.write_all(b"\n").await?;
-            stdout.flush().await?;
-        }
-    }
-    Ok(())
+    let url =
+        parse_flag_value(args, "--url").unwrap_or_else(|| "http://127.0.0.1:18420/mcp".to_string());
+    grantgate_core::bridge::bridge(url).await
 }
 
 #[tokio::main]

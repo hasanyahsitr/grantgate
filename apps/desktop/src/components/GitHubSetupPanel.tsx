@@ -28,6 +28,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
 
   useEffect(() => {
     void load();
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     void ipc
       .onSetupUpdated((ev) => {
@@ -39,11 +40,13 @@ export function GitHubSetupPanel({ onMutated }: Props) {
         }
       })
       .then((fn) => {
-        unlisten = fn;
+        if (disposed) fn();
+        else unlisten = fn;
       })
       .catch(() => {});
 
     return () => {
+      disposed = true;
       unlisten?.();
     };
   }, [load, onMutated]);
@@ -85,7 +88,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
   return (
     <section className="panel panel-wide">
       <div className="panel-header">
-        <h2>GitHub App Manifest Setup</h2>
+        <h1>GitHub setup</h1>
         <span
           className={`status-badge ${
             status?.configured ? "badge-allow" : "badge-pending"
@@ -95,7 +98,11 @@ export function GitHubSetupPanel({ onMutated }: Props) {
         </span>
       </div>
 
-      {error && <div className="error-box">{error}</div>}
+      {error && (
+        <div role="alert" className="error-box">
+          {error}
+        </div>
+      )}
 
       <div className="setup-grid">
         <div className="meta-grid">
@@ -131,8 +138,9 @@ export function GitHubSetupPanel({ onMutated }: Props) {
 
           {flow && (
             <div className="flow-note">
-              <strong>Listening for local callback</strong> (<code>127.0.0.1</code>{" "}
-              only, random <code>state</code> verified, one-shot).
+              <strong>Listening for local callback</strong> (
+              <code>127.0.0.1</code> only, random <code>state</code> verified,
+              one-shot).
               <div className="muted mono">Callback: {flow.callback_url}</div>
               <a
                 href={flow.start_url}
@@ -153,6 +161,7 @@ export function GitHubSetupPanel({ onMutated }: Props) {
               <input
                 type="text"
                 inputMode="numeric"
+                aria-label="Installation ID"
                 placeholder="Installation ID"
                 value={installationInput}
                 onChange={(e) => setInstallationInput(e.target.value)}

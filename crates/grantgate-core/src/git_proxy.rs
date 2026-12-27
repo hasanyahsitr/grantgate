@@ -18,9 +18,7 @@ use flate2::read::GzDecoder;
 use serde::Deserialize;
 use thiserror::Error;
 
-use crate::audit::{
-    AuditChannel, AuditDecision, AuditRecordInput, VerificationStatus,
-};
+use crate::audit::{AuditChannel, AuditDecision, AuditRecordInput, VerificationStatus};
 use crate::config::normalize_repo;
 use crate::policy::{PolicyDecision, RefUpdate};
 use crate::server::GatewayState;
@@ -157,7 +155,9 @@ pub fn parse_receive_pack_pktlines<R: Read>(
             || refname.contains("..")
             || refname.bytes().any(|b| b <= 0x20 || b == 0x7f)
         {
-            return Err(PktLineError::Malformed(format!("invalid refname '{refname}'")));
+            return Err(PktLineError::Malformed(format!(
+                "invalid refname '{refname}'"
+            )));
         }
 
         updates.push(RefUpdate {
@@ -223,7 +223,9 @@ fn parse_report_status(bytes: &[u8]) -> serde_json::Value {
         }
         let payload = &bytes[pos..pos + (pkt_len - 4)];
         pos += pkt_len - 4;
-        let line = String::from_utf8_lossy(payload).trim_end_matches('\n').to_string();
+        let line = String::from_utf8_lossy(payload)
+            .trim_end_matches('\n')
+            .to_string();
         if line.starts_with("unpack ") {
             unpack_status = Some(line);
         } else if line.starts_with("ok ") || line.starts_with("ng ") {
@@ -264,7 +266,10 @@ fn authenticate_git_request(
             verification_status: VerificationStatus::NotApplicable,
             verification: None,
         });
-        return Err(text_error(StatusCode::UNAUTHORIZED, "missing agent session token"));
+        return Err(text_error(
+            StatusCode::UNAUTHORIZED,
+            "missing agent session token",
+        ));
     };
 
     match state.sessions.authenticate(&token) {
@@ -297,9 +302,15 @@ fn authenticate_git_request(
                 verification_status: VerificationStatus::NotApplicable,
                 verification: None,
             });
-            Err(text_error(StatusCode::UNAUTHORIZED, "invalid agent session token"))
+            Err(text_error(
+                StatusCode::UNAUTHORIZED,
+                "invalid agent session token",
+            ))
         }
-        Err(_) => Err(text_error(StatusCode::INTERNAL_SERVER_ERROR, "session check failed")),
+        Err(_) => Err(text_error(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "session check failed",
+        )),
     }
 }
 
@@ -345,9 +356,12 @@ async fn handle_info_refs(
         Ok(s) => s,
         Err(resp) => return resp,
     };
+    let Ok((state, read_only)) = state.for_session(&session) else {
+        return text_error(StatusCode::FORBIDDEN, "session scope unavailable");
+    };
 
     let service = query.service.as_deref().unwrap_or("");
-    if service != "git-upload-pack" && service != "git-receive-pack" {
+    if service != "git-upload-pack" && (read_only || service != "git-receive-pack") {
         let _ = state.audit.append(AuditRecordInput {
             agent_session_id: Some(session.session_id),
             agent_type: Some(session.agent_type),
@@ -397,7 +411,10 @@ async fn handle_info_refs(
     let upstream_resp = match state
         .http_client
         .get(upstream_url)
-        .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
+        .header(
+            header::AUTHORIZATION,
+            upstream_git_auth_header(iat.expose()),
+        )
         .header(header::USER_AGENT, "grantgate/0.1")
         .send()
         .await
@@ -443,6 +460,9 @@ async fn handle_upload_pack(
         Ok(s) => s,
         Err(resp) => return resp,
     };
+    let Ok((state, _)) = state.for_session(&session) else {
+        return text_error(StatusCode::FORBIDDEN, "session scope unavailable");
+    };
 
     if let PolicyDecision::Deny { reason, detail } = state.policy.evaluate_repo_read(&repo) {
         let _ = state.audit.append(AuditRecordInput {
@@ -474,7 +494,10 @@ async fn handle_upload_pack(
             verification_status: VerificationStatus::NotApplicable,
             verification: None,
         });
-        return text_error(StatusCode::PAYLOAD_TOO_LARGE, "git request body exceeds limit");
+        return text_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "git request body exceeds limit",
+        );
     }
 
     let raw_body = match axum::body::to_bytes(body, max_body).await {
@@ -492,7 +515,10 @@ async fn handle_upload_pack(
                 verification_status: VerificationStatus::NotApplicable,
                 verification: None,
             });
-            return text_error(StatusCode::PAYLOAD_TOO_LARGE, "git request body exceeds limit");
+            return text_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "git request body exceeds limit",
+            );
         }
     };
 
@@ -514,7 +540,10 @@ async fn handle_upload_pack(
     let mut req = state
         .http_client
         .post(upstream_url)
-        .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
+        .header(
+            header::AUTHORIZATION,
+            upstream_git_auth_header(iat.expose()),
+        )
         .header(header::USER_AGENT, "grantgate/0.1");
     if let Some(ct) = headers.get(header::CONTENT_TYPE) {
         req = req.header(header::CONTENT_TYPE, ct.clone());
@@ -564,7 +593,25 @@ async fn handle_receive_pack(
         Ok(s) => s,
         Err(resp) => return resp,
     };
+    let Ok((state, read_only)) = state.for_session(&session) else {
+        return text_error(StatusCode::FORBIDDEN, "session scope unavailable");
+    };
 
+    if read_only {
+        let _ = state.audit.append(AuditRecordInput {
+            agent_session_id: Some(session.session_id),
+            agent_type: Some(session.agent_type),
+            channel: AuditChannel::Git,
+            action: "git_receive_pack".into(),
+            target_repo: Some(repo),
+            decision: AuditDecision::Deny,
+            reason: "read_only_session".into(),
+            request_summary: serde_json::json!({}),
+            verification_status: VerificationStatus::NotApplicable,
+            verification: None,
+        });
+        return text_error(StatusCode::FORBIDDEN, "read-only session");
+    }
     let max_body = state.config.server.max_git_body_bytes;
     if !check_content_length(&headers, max_body) {
         let _ = state.audit.append(AuditRecordInput {
@@ -579,7 +626,10 @@ async fn handle_receive_pack(
             verification_status: VerificationStatus::NotApplicable,
             verification: None,
         });
-        return text_error(StatusCode::PAYLOAD_TOO_LARGE, "git-receive-pack body exceeds limit");
+        return text_error(
+            StatusCode::PAYLOAD_TOO_LARGE,
+            "git-receive-pack body exceeds limit",
+        );
     }
 
     let raw_body = match axum::body::to_bytes(body, max_body).await {
@@ -597,7 +647,10 @@ async fn handle_receive_pack(
                 verification_status: VerificationStatus::NotApplicable,
                 verification: None,
             });
-            return text_error(StatusCode::PAYLOAD_TOO_LARGE, "git-receive-pack body exceeds limit");
+            return text_error(
+                StatusCode::PAYLOAD_TOO_LARGE,
+                "git-receive-pack body exceeds limit",
+            );
         }
     };
 
@@ -623,9 +676,7 @@ async fn handle_receive_pack(
     let max_header = state.config.server.max_git_pktline_header_bytes;
     let max_refs = state.config.server.max_git_ref_updates;
     let parse_result = match encoding {
-        BodyEncoding::Identity => {
-            parse_receive_pack_pktlines(&raw_body[..], max_header, max_refs)
-        }
+        BodyEncoding::Identity => parse_receive_pack_pktlines(&raw_body[..], max_header, max_refs),
         BodyEncoding::Gzip => {
             let decoder = GzDecoder::new(&raw_body[..]);
             parse_receive_pack_pktlines(decoder, max_header, max_refs)
@@ -701,7 +752,10 @@ async fn handle_receive_pack(
     let mut req = state
         .http_client
         .post(upstream_url)
-        .header(header::AUTHORIZATION, upstream_git_auth_header(iat.expose()))
+        .header(
+            header::AUTHORIZATION,
+            upstream_git_auth_header(iat.expose()),
+        )
         .header(header::USER_AGENT, "grantgate/0.1");
     if let Some(ct) = headers.get(header::CONTENT_TYPE) {
         req = req.header(header::CONTENT_TYPE, ct.clone());
@@ -753,10 +807,7 @@ async fn handle_fallback(
     OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
 ) -> Response {
-    let session = match authenticate_git_request(&state, &headers, "git_unknown_path", None) {
-        Ok(s) => Some(s),
-        Err(_) => None,
-    };
+    let session = authenticate_git_request(&state, &headers, "git_unknown_path", None).ok();
     let _ = state.audit.append(AuditRecordInput {
         agent_session_id: session.as_ref().map(|s| s.session_id.clone()),
         agent_type: session.as_ref().map(|s| s.agent_type.clone()),
@@ -769,14 +820,23 @@ async fn handle_fallback(
         verification_status: VerificationStatus::NotApplicable,
         verification: None,
     });
-    text_error(StatusCode::FORBIDDEN, "git path is not permitted by GrantGate")
+    text_error(
+        StatusCode::FORBIDDEN,
+        "git path is not permitted by GrantGate",
+    )
 }
 
 pub fn git_router() -> Router<GatewayState> {
     Router::new()
         .route("/{owner}/{repo_git}/info/refs", get(handle_info_refs))
-        .route("/{owner}/{repo_git}/git-upload-pack", post(handle_upload_pack))
-        .route("/{owner}/{repo_git}/git-receive-pack", post(handle_receive_pack))
+        .route(
+            "/{owner}/{repo_git}/git-upload-pack",
+            post(handle_upload_pack),
+        )
+        .route(
+            "/{owner}/{repo_git}/git-receive-pack",
+            post(handle_receive_pack),
+        )
         .fallback(handle_fallback)
         // Disable Axum's default 2 MiB limit so our explicit 50 MiB limit returns HTTP 413.
         .layer(DefaultBodyLimit::disable())

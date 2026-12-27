@@ -301,11 +301,13 @@ mod tests {
 
     #[test]
     fn rejects_non_loopback_bind_and_bad_repo() {
-        let bad = include_str!("../../../policy.example.toml")
-            .replace("127.0.0.1", "0.0.0.0");
+        let bad = include_str!("../../../policy.example.toml").replace("127.0.0.1", "0.0.0.0");
         assert!(PolicyConfig::from_toml_str(&bad).is_err());
         assert!(normalize_repo("../etc/passwd").is_err());
         assert!(normalize_repo("only-one-segment").is_err());
-        assert_eq!(normalize_repo("Octo-Org/MyRepo.git").unwrap(), "octo-org/myrepo");
+        assert_eq!(
+            normalize_repo("Octo-Org/MyRepo.git").unwrap(),
+            "octo-org/myrepo"
+        );
     }
 }

@@ -102,15 +102,21 @@ impl Database {
         conn.pragma_update(None, "foreign_keys", false)?;
         let tx = conn.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         let applied: bool = tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=2)", [], |r| r.get(0),
+            "SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE version=2)",
+            [],
+            |r| r.get(0),
         )?;
         if !applied {
             tx.execute_batch(include_str!("../migrations/0002_antigravity.sql"))?;
             if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
                 return Err(DbError::Sqlite(rusqlite::Error::InvalidQuery));
             }
-            tx.execute("INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)", params![now_utc_ts()])?;
+            tx.execute(
+                "INSERT INTO schema_migrations (version, applied_at) VALUES (2, ?1)",
+                params![now_utc_ts()],
+            )?;
         }
+        tx.execute_batch(include_str!("../migrations/0003_repositories.sql"))?;
         tx.commit()?;
         Ok(())
     }

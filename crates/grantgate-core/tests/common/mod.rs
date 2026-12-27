@@ -176,7 +176,10 @@ fn verify_mock_api_iat(headers: &HeaderMap) -> bool {
 }
 
 fn verify_mock_git_iat(headers: &HeaderMap) -> bool {
-    let expected = format!("Basic {}", BASE64.encode(format!("x-access-token:{MOCK_IAT}")));
+    let expected = format!(
+        "Basic {}",
+        BASE64.encode(format!("x-access-token:{MOCK_IAT}"))
+    );
     headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
@@ -196,8 +199,17 @@ async fn mock_access_tokens(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    record(&state, "POST", "/app/installations/access_tokens", &headers, &body);
-    let Some(auth) = headers.get(header::AUTHORIZATION).and_then(|v| v.to_str().ok()) else {
+    record(
+        &state,
+        "POST",
+        "/app/installations/access_tokens",
+        &headers,
+        &body,
+    );
+    let Some(auth) = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+    else {
         return StatusCode::UNAUTHORIZED.into_response();
     };
     let Some(jwt) = auth.strip_prefix("Bearer ") else {
@@ -213,7 +225,9 @@ async fn mock_access_tokens(
         return StatusCode::FORBIDDEN.into_response();
     }
     let req_json: Value = serde_json::from_slice(&body).unwrap_or_default();
-    if req_json.get("repositories") != Some(&json!(["grantgate-sandbox"])) {
+    if req_json.get("repositories") != Some(&json!(["grantgate-sandbox"]))
+        && req_json.get("repositories") != Some(&json!(["second"]))
+    {
         return StatusCode::FORBIDDEN.into_response();
     }
     (
@@ -446,17 +460,22 @@ async fn mock_git_receive_pack(
     resp.extend_from_slice(b"0000");
     (
         StatusCode::OK,
-        [(header::CONTENT_TYPE, "application/x-git-receive-pack-result")],
+        [(
+            header::CONTENT_TYPE,
+            "application/x-git-receive-pack-result",
+        )],
         resp,
     )
         .into_response()
 }
 
-async fn mock_manifest_conversion(
-    Path(code): Path<String>,
-) -> Response {
+async fn mock_manifest_conversion(Path(code): Path<String>) -> Response {
     if code != "valid-manifest-code" {
-        return (StatusCode::NOT_FOUND, Json(json!({ "message": "invalid code" }))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "message": "invalid code" })),
+        )
+            .into_response();
     }
     let (priv_pem, _) = ephemeral_rsa_keypair();
     (
@@ -510,7 +529,10 @@ impl TestHarness {
                 post(mock_manifest_conversion),
             )
             .route("/repos/{owner}/{repo}", get(mock_get_repo))
-            .route("/repos/{owner}/{repo}/git/ref/{*ref_tail}", get(mock_get_ref))
+            .route(
+                "/repos/{owner}/{repo}/git/ref/{*ref_tail}",
+                get(mock_get_ref),
+            )
             .route("/repos/{owner}/{repo}/git/refs", post(mock_create_ref))
             .route("/repos/{owner}/{repo}/pulls", post(mock_create_pr))
             .route("/repos/{owner}/{repo}/pulls/{pr_num}", get(mock_get_pr))
