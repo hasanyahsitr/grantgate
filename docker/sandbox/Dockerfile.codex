@@ -1,0 +1,16 @@
+FROM grantgate-sandbox:local
+USER root
+# Official @openai/codex Linux x64 0.180.0 package, verified before extraction.
+RUN curl --proto '=https' --fail --silent --show-error --retry 2 \
+    https://registry.npmjs.org/@openai/codex/-/codex-0.180.0-linux-x64.tgz -o /tmp/cli.tgz \
+ && echo '237ce4730665925c4d49d870daf3a26605a24fdc60987abc939c47085ab44571  /tmp/cli.tgz' | sha256sum -c - \
+ && mkdir /opt/codex \
+ && tar -xzf /tmp/cli.tgz -C /opt/codex --strip-components=3 \
+      package/vendor/x86_64-unknown-linux-musl/bin \
+      package/vendor/x86_64-unknown-linux-musl/codex-path \
+      package/vendor/x86_64-unknown-linux-musl/codex-resources/bwrap \
+ && rm /tmp/cli.tgz
+ENV PATH="/opt/codex/bin:/opt/codex/codex-path:${PATH}"
+USER sandbox
+RUN codex --version
+ENTRYPOINT ["/bin/bash", "-c", "set -eu; umask 077; mkdir -p /home/sandbox/.codex; tar -xzf - -C /home/sandbox; export GRANTGATE_SESSION_TOKEN=$(cat /home/sandbox/session); rm /home/sandbox/session; exec /usr/local/bin/entrypoint.sh /bin/bash /home/sandbox/task.sh"]

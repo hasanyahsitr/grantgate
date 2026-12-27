@@ -4,7 +4,7 @@
 
 **GrantGate** is a local runtime security gateway for AI coding agents like **Codex** and **Claude Code** — built with **Rust + Tauri 2 + SQLite**.
 
-Instead of handing agents a full-privilege GitHub token, GrantGate sits between your agents and GitHub, enforces real runtime policies on every Git push and MCP call, pauses destructive actions like `merge_pr` for single-use human approval, verifies upstream responses, and writes every decision to a hash-chained SQLite audit log.
+Instead of handing agents a full-privilege GitHub token, GrantGate sits between your agents and GitHub, enforces runtime policies on Git pushes and MCP calls through its gateway, pauses destructive actions like `merge_pr` for single-use human approval, verifies upstream responses, and writes every decision to a hash-chained SQLite audit log.
 
 ---
 
@@ -14,7 +14,7 @@ Prompt instructions and Git hooks are not security boundaries. If an agent holds
 
 GrantGate enforces least privilege **outside** the agent:
 
-- **Zero token leakage:** Your GitHub App private key (`.pem`) stays in the OS keychain (or `0600` file fallback). Short-lived Installation Access Tokens (IATs) live strictly in memory (`zeroize`) and are injected only into outbound upstream requests — never into agent env vars, stdout, responses, logs, or SQLite.
+- **GitHub credentials:** Your GitHub App private key (`.pem`) stays in the OS keychain (or `0600` file fallback). Short-lived Installation Access Tokens (IATs) live strictly in memory (`zeroize`) and are injected only into outbound upstream requests — never into agent env vars, stdout, responses, logs, or SQLite.
 - **No HTTP control plane for agents:** The agent-facing HTTP port (`127.0.0.1:18420`) exposes only `/health`, `/git`, and `/mcp`. Approval, rejection, session creation/revocation, audit verification, and GitHub App Manifest setup run exclusively over Tauri 2 IPC (`#[tauri::command]` + `grantgate://...` events). An agent cannot `curl` its way into self-approval.
 - **Fail-closed Smart HTTP Git proxy:** Inspects every `pkt-line` ref update (`<old-sha> <new-sha> <refname>`) up to the `0000` flush packet *without* parsing the packfile, handles streaming `gzip` decompression (64 KiB / 1000-ref header cap, 50 MiB raw body cap → `413`), rejects unknown encodings or malformed packets with `403`, and atomically blocks the entire push if any single ref violates policy.
 - **Narrow 4-tool MCP proxy:** Exposes only `read_repo`, `create_branch`, `open_pr`, and `merge_pr`. Repo-settings, branch-protection, and permission mutations are explicitly denied (`403` / JSON-RPC `-32003`).
@@ -44,17 +44,16 @@ See [ARCHITECTURE.md](./ARCHITECTURE.md) for the full schema, packet rules, and 
 
 ## Threat Model
 
-Be realistic about what a local gateway can and cannot protect:
+| Mode | What GrantGate enforces | What stays outside |
+| --- | --- | --- |
+| Host | For Git and MCP traffic routed through GrantGate, policy blocks protected pushes and requires a human decision before merge. | Host Git credentials, SSH agents, browser sessions and other network paths can act independently. |
+| Docker Sandbox | The [disposable Codex trial](./docker/sandbox/README.md) gives the agent a GrantGate session without sharing the host's GitHub credentials or workspace. | The model login is available to code inside the container. Network egress and credentials supplied separately remain possible. |
 
-- **Default mode** protects against LLM hallucinations, accidental destructive pushes/deletions, and permission blast-radius **for operations routed through GrantGate**.
-- **Security guarantees apply only to traffic passing through the gateway.**
-- An agent running directly on your host with shell access could still reach host `~/.ssh`, `gh` tokens, or browser cookies unless isolated at the OS level.
-- **For full host credential isolation**, run the agent inside the included [`docker/sandbox`](./docker/sandbox/README.md) container (non-root, no host credential mounts, `check-isolation.sh` verification).
-- Git hooks are **never** used as a security boundary.
+Use a trusted, private test repository. The host mode is useful for preventing accidental operations through the gateway. Neither mode enforces a machine-wide GitHub firewall.
 
 ---
 
-## Acceptance Tests (18/18 Automated)
+## Acceptance Tests (19 automated checks)
 
 All 10 mandatory acceptance scenarios plus 8 hardening tests run against a local mock GitHub upstream server (ephemeral OpenSSL RSA-2048 keypair, zero hardcoded secrets, zero `#[ignore]`):
 
@@ -71,13 +70,13 @@ All 10 mandatory acceptance scenarios plus 8 hardening tests run against a local
 | 9 | Replay approval on wrong repo or changed `head_sha` | `403` (binding / TOCTOU / replay) | `test_09_replay_approval_wrong_repo_or_head_sha_denied` |
 | 10 | Call after session revocation | `403`, `session_revoked` | `test_10_revoked_session_denied` |
 
-Additional hardening tests: parallel double-consume (`test_11`, 8 concurrent tasks + 2 parallel HTTP merges), fail-closed `413`/`403` size/header/encoding limits (`test_12`), audit hash-chain tamper detection & zero token/PEM leakage across SQLite (`test_13`), TTL expiration (`test_14`), control-plane HTTP isolation (`test_15`), and ephemeral `127.0.0.1` `state`-verified one-shot GitHub App Manifest callback (`test_16`).
+Additional hardening tests: parallel double-consume (`test_11`, 8 concurrent tasks + 2 parallel HTTP merges), fail-closed `413`/`403` size/header/encoding limits (`test_12`), audit hash-chain tamper detection & zero token/PEM leakage across SQLite (`test_13`), TTL expiration (`test_14`), control-plane HTTP isolation (`test_15`), and ephemeral `127.0.0.1` `state`-verified one-shot GitHub App Manifest callback (`test_16`). The seventeenth acceptance test checks Antigravity identity, policy opt-in, and revocation. Two unit tests complete the suite.
 
 ---
 
 ## 5-Minute Quick Start
 
-### 1. Run the core & all 18 tests
+### 1. Run the core & all 19 tests
 ```bash
 cargo test
 ```
@@ -112,15 +111,15 @@ npm run tauri dev
    export GRANTGATE_SESSION_TOKEN="gg_..."
    ```
 
-### 4. Run in the isolated Docker sandbox (recommended)
+### 4. Try the isolated Codex workflow
+
+With a local Docker Desktop Linux x64 engine, Python 3.10+, and a dedicated private test repo, run:
+
 ```bash
-docker compose -f docker/sandbox/docker-compose.yml build
-GRANTGATE_SESSION_TOKEN="gg_..." \
-GRANTGATE_ALLOWED_REPO="your-user/grantgate-sandbox" \
-docker compose -f docker/sandbox/docker-compose.yml run --rm sandbox
-# Inside the container:
-check-isolation.sh
+python docker/sandbox/codex.py --repo YOUR-USER/YOUR-PRIVATE-TEST-REPO
 ```
+
+Read [the setup and credential boundaries](./docker/sandbox/README.md) first. This sends a copy of your Codex login to a temporary container. It creates a real Git branch and PR and waits for a decision in GrantGate. Revoke the session after the trial. The live test needed a retry at the PR step and a separate merge verification.
 
 ### 5. Run the 60-second demo walkthrough
 ```bash
